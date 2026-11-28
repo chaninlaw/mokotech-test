@@ -60,7 +60,11 @@ describe('Policy §4.2: over-limit requests', () => {
       .get('/deferral-requests?status=pending')
       .expect(200);
     const row = (
-      res.body as { id: number; requiredLevel: string; canDecide: boolean }[]
+      res.body.items as {
+        id: number;
+        requiredLevel: string;
+        canDecide: boolean;
+      }[]
     ).find((r) => r.id === id);
     if (!row) throw new Error(`Request ${id} is not pending`);
     return { requiredLevel: row.requiredLevel, canDecide: row.canDecide };

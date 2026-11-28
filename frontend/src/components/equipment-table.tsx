@@ -4,11 +4,13 @@ import { DataTable } from '@/components/data-table'
 import { CriticalityMark, DueDate, TagPlate } from '@/components/equipment-marks'
 import { buttonVariants } from '@/components/ui/button'
 import type { Equipment } from '@/lib/api'
+import type { ListState } from '@/lib/use-list-state'
 
+// Column ids are the API's sort keys; the API searches tag, name and location.
 const columns: ColumnDef<Equipment>[] = [
   { accessorKey: 'tagNo', header: 'Tag', cell: ({ row }) => <TagPlate tagNo={row.original.tagNo} /> },
   {
-    // Name and location share a cell; both are searched by the filter, sorting goes by name.
+    // Name and location share a cell; sorting goes by name, then location.
     id: 'equipment',
     accessorFn: (e) => `${e.name} ${e.location}`,
     header: 'Equipment',
@@ -22,23 +24,17 @@ const columns: ColumnDef<Equipment>[] = [
   {
     accessorKey: 'criticality',
     header: 'Criticality',
-    // Criticality is excluded from the global filter (only tag, name, location are searched).
-    enableGlobalFilter: false,
     cell: ({ row }) => <CriticalityMark level={row.original.criticality} />,
   },
   {
     accessorKey: 'currentDueDate',
     header: 'Inspection due',
-    enableGlobalFilter: false,
-    // YYYY-MM-DD sorts correctly as a plain string.
-    sortingFn: 'text',
     cell: ({ row }) => <DueDate date={row.original.currentDueDate} isOverdue={row.original.isOverdue} />,
   },
   {
     id: 'actions',
     header: () => <span className="sr-only">Actions</span>,
     enableSorting: false,
-    enableGlobalFilter: false,
     cell: ({ row }) => (
       <div className="text-right">
         <Link
@@ -54,14 +50,24 @@ const columns: ColumnDef<Equipment>[] = [
   },
 ]
 
-const defaultSorting = [{ id: 'currentDueDate', desc: false }]
-
-export function EquipmentTable({ equipment }: { equipment: Equipment[] }) {
+export function EquipmentTable({
+  equipment,
+  total,
+  list,
+  isFetching,
+}: {
+  equipment: Equipment[]
+  total: number
+  list: ListState
+  isFetching: boolean
+}) {
   return (
     <DataTable
       columns={columns}
       data={equipment}
-      defaultSorting={defaultSorting}
+      total={total}
+      list={list}
+      isFetching={isFetching}
       filterPlaceholder="Filter by tag, name or location"
       emptyMessage="No equipment to show."
     />

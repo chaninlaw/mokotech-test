@@ -67,6 +67,44 @@ export interface PendingDeferralRequest {
   canDecide: boolean
 }
 
+/** Paging, search and sort for a list endpoint; the API's defaults apply to whatever is left out. */
+export interface ListParams {
+  /** 1-based. */
+  page: number
+  pageSize: number
+  q?: string
+  /** A column id, prefixed with `-` for descending. */
+  sort?: string
+}
+
+/** One page of a list: `total` counts every row matching `q`; `summary` ignores `q` and paging. */
+export interface Page<T, S> {
+  items: T[]
+  total: number
+  page: number
+  pageSize: number
+  summary: S
+}
+
+export interface EquipmentSummary {
+  overdue: number
+  /** Not overdue and due within 7 days. */
+  dueSoon: number
+}
+
+export interface PendingSummary {
+  pending: number
+  /** Pending requests the current user may decide (or close). */
+  decidable: number
+}
+
+function listQuery({ page, pageSize, q, sort }: ListParams): string {
+  const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
+  if (q) params.set('q', q)
+  if (sort) params.set('sort', sort)
+  return params.toString()
+}
+
 export class ApiError extends Error {
   readonly status: number
 
@@ -97,13 +135,18 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
 
 export const api = {
   users: () => apiFetch<User[]>('/users'),
-  equipment: () => apiFetch<Equipment[]>('/equipment'),
+  equipment: (params: ListParams) =>
+    apiFetch<Page<Equipment, EquipmentSummary>>(`/equipment?${listQuery(params)}`),
+  equipmentById: (id: number) => apiFetch<Equipment>(`/equipment/${id}`),
   submitDeferral: (input: SubmitDeferralInput) =>
     apiFetch<DeferralRequest>('/deferral-requests', {
       method: 'POST',
       body: JSON.stringify(input),
     }),
-  pendingDeferrals: () => apiFetch<PendingDeferralRequest[]>('/deferral-requests?status=pending'),
+  pendingDeferrals: (params: ListParams) =>
+    apiFetch<Page<PendingDeferralRequest, PendingSummary>>(
+      `/deferral-requests?status=pending&${listQuery(params)}`,
+    ),
   approveDeferral: (id: number) =>
     apiFetch<DeferralRequest>(`/deferral-requests/${id}/approve`, { method: 'POST' }),
   rejectDeferral: ({ id, decisionNote }: { id: number; decisionNote: string }) =>

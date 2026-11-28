@@ -11,12 +11,15 @@ import type { PendingDeferralRequest, RequiredLevel } from '@/lib/api'
 import { daysBetween, formatDate, pluralDays } from '@/lib/dates'
 import { useNoticeStore } from '@/lib/notice-store'
 import { deferralRequestsKey, equipmentKey } from '@/lib/queries'
+import type { ListState } from '@/lib/use-list-state'
 
 const levelLabel: Record<RequiredLevel, string> = {
   standard: 'Supervisor',
   over_limit: 'Department manager',
 }
 
+// Column ids are the API's sort keys; the API searches the equipment's tag,
+// name and location, the reason and the requester's name.
 const columns: ColumnDef<PendingDeferralRequest>[] = [
   {
     id: 'equipment',
@@ -39,13 +42,10 @@ const columns: ColumnDef<PendingDeferralRequest>[] = [
   {
     accessorKey: 'requestedDueDate',
     header: 'Requested date',
-    enableGlobalFilter: false,
-    // YYYY-MM-DD sorts correctly as a plain string.
-    sortingFn: 'text',
     cell: ({ row }) => <DateShift request={row.original} />,
   },
   {
-    // Reason and requester share a cell; both are searched by the filter.
+    // Reason and requester share a cell.
     id: 'reason',
     accessorFn: (r) => `${r.reason} ${r.requester.fullName}`,
     header: 'Reason',
@@ -60,7 +60,8 @@ const columns: ColumnDef<PendingDeferralRequest>[] = [
   {
     accessorKey: 'requiredLevel',
     header: 'Decided by',
-    enableGlobalFilter: false,
+    // The level comes from policy 4.2 in code, so the API cannot sort by it.
+    enableSorting: false,
     cell: ({ row }) =>
       row.original.requiredLevel === 'over_limit' ? (
         <div className="leading-tight">
@@ -75,7 +76,6 @@ const columns: ColumnDef<PendingDeferralRequest>[] = [
     id: 'actions',
     header: () => <span className="sr-only">Actions</span>,
     enableSorting: false,
-    enableGlobalFilter: false,
     cell: ({ row }) =>
       !row.original.canDecide ? (
         <span className="text-[0.8rem] text-steel">
@@ -238,14 +238,24 @@ function DecisionActions({ request }: { request: PendingDeferralRequest }) {
   )
 }
 
-const defaultSorting = [{ id: 'requestedDueDate', desc: false }]
-
-export function PendingDeferralsTable({ requests }: { requests: PendingDeferralRequest[] }) {
+export function PendingDeferralsTable({
+  requests,
+  total,
+  list,
+  isFetching,
+}: {
+  requests: PendingDeferralRequest[]
+  total: number
+  list: ListState
+  isFetching: boolean
+}) {
   return (
     <DataTable
       columns={columns}
       data={requests}
-      defaultSorting={defaultSorting}
+      total={total}
+      list={list}
+      isFetching={isFetching}
       filterPlaceholder="Filter by equipment, requester or reason"
       emptyMessage="No requests are waiting."
     />

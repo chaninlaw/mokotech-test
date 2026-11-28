@@ -8,6 +8,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { CurrentUser } from '../auth/current-user.guard.js';
+import { type Page, parseListQuery } from '../common/list-query.js';
 import type { Criticality } from '../equipment/equipment.entity.js';
 import { RequiresAttribute } from '../permissions/requires-attribute.guard.js';
 import type { AppUser } from '../users/app-user.entity.js';
@@ -20,7 +21,12 @@ import type {
   DeferralRequest,
   DeferralStatus,
 } from './deferral-request.entity.js';
-import { DeferralService, type PendingDeferral } from './deferral.service.js';
+import {
+  DeferralService,
+  PENDING_SORT_KEYS,
+  type PendingDeferral,
+  type PendingSummary,
+} from './deferral.service.js';
 import type { RequiredLevel } from './over-limit-policy.js';
 import { parseSubmitDeferral } from './submit-deferral.dto.js';
 
@@ -113,10 +119,14 @@ export class DeferralController {
   @Get()
   async list(
     @CurrentUser() user: AppUser,
-    @Query('status') status: unknown,
-  ): Promise<PendingDeferralView[]> {
-    assertPendingFilter(status);
-    return (await this.deferrals.listPending(user)).map(toPendingView);
+    @Query() query: Record<string, unknown>,
+  ): Promise<Page<PendingDeferralView, PendingSummary>> {
+    assertPendingFilter(query.status);
+    const found = await this.deferrals.listPending(
+      user,
+      parseListQuery(query, PENDING_SORT_KEYS),
+    );
+    return { ...found, items: found.items.map(toPendingView) };
   }
 
   @Post()

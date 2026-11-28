@@ -75,7 +75,7 @@ describe('Expired requests', () => {
         .as(SUPERVISOR)
         .get('/deferral-requests?status=pending')
         .expect(200);
-      const row = (res.body as { id: number; isExpired: boolean }[]).find(
+      const row = (res.body.items as { id: number; isExpired: boolean }[]).find(
         (r) => r.id === id,
       );
       if (!row) throw new Error(`Request ${id} is not pending`);
@@ -169,7 +169,7 @@ describe('Expired requests', () => {
         .get('/deferral-requests?status=pending')
         .expect(200);
 
-      expect(res.body).toEqual([]);
+      expect(res.body.items).toEqual([]);
     });
 
     it('refuses closing a request that has not expired with 422', async () => {
@@ -329,7 +329,7 @@ describe('Expired requests', () => {
         .get('/deferral-requests?status=pending')
         .expect(200);
 
-      expect(res.body).toEqual([
+      expect(res.body.items).toEqual([
         expect.objectContaining({ id, requiredLevel: 'standard' }),
       ]);
       await approve(SUPERVISOR, id).expect(200);

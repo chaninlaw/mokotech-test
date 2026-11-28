@@ -14,6 +14,11 @@ import {
   QueryFailedError,
 } from 'typeorm';
 import { Clock } from '../clock/clock.js';
+import {
+  type ListQuery,
+  type Page,
+  containsPattern,
+} from '../common/list-query.js';
 import { Equipment } from '../equipment/equipment.entity.js';
 import type { Attribute } from '../permissions/attribute.js';
 import { PermissionService } from '../permissions/permission.service.js';
@@ -45,6 +50,26 @@ export interface PendingDeferral {
   canDecide: boolean;
 }
 
+/** Sort keys match the frontend table's column ids, plus the default order. */
+const PENDING_SORT_COLUMNS = {
+  equipment: 'eq.tagNo',
+  requestedDueDate: 'r.requestedDueDate',
+  createdAt: 'r.createdAt',
+} as const;
+export type PendingSortKey = keyof typeof PENDING_SORT_COLUMNS;
+export const PENDING_SORT_KEYS = Object.keys(
+  PENDING_SORT_COLUMNS,
+) as PendingSortKey[];
+
+export interface PendingSummary {
+  /** Every pending request. */
+  pending: number;
+  /** Pending requests the user holds the attribute to decide (or close). */
+  decidable: number;
+}
+
+export type PendingPage = Page<PendingDeferral, PendingSummary>;
+
 type Decision =
   | { status: 'approved' }
   | { status: 'rejected'; note: string | null }
@@ -58,25 +83,52 @@ export class DeferralService {
     private readonly permissions: PermissionService,
   ) {}
 
-  /** Every pending request, oldest first, with whether `user` may decide it. */
-  async listPending(user: AppUser): Promise<PendingDeferral[]> {
+  /**
+   * One page of pending requests, oldest first unless `sort` says otherwise,
+   * each with whether `user` may decide it. `q` searches the equipment's
+   * tag, name and location, the reason and the requester's name.
+   */
+  async listPending(
+    user: AppUser,
+    { page, pageSize, q, sort }: ListQuery<PendingSortKey>,
+  ): Promise<PendingPage> {
     const em = this.dataSource.manager;
     const today = this.clock.today();
-    const [found, attributes] = await Promise.all([
-      em.find(DeferralRequest, {
-        where: { status: 'pending' },
-        relations: { equipment: true, requestedBy: true, cycle: true },
-        order: { createdAt: 'ASC', id: 'ASC' },
-      }),
+
+    const rows = em
+      .createQueryBuilder(DeferralRequest, 'r')
+      .innerJoinAndSelect('r.equipment', 'eq')
+      .innerJoinAndSelect('r.requestedBy', 'u')
+      .innerJoinAndSelect('r.cycle', 'c')
+      .where('r.status = :status', { status: 'pending' });
+    if (q !== null) {
+      rows.andWhere(
+        `(eq.tag_no ILIKE :q OR eq.name ILIKE :q OR eq.location ILIKE :q
+          OR r.reason ILIKE :q OR u.full_name ILIKE :q)`,
+        { q: containsPattern(q) },
+      );
+    }
+    const direction = sort?.desc ? 'DESC' : 'ASC';
+    rows.orderBy(PENDING_SORT_COLUMNS[sort?.key ?? 'createdAt'], direction);
+    // A unique tiebreaker keeps rows from moving between pages.
+    rows.addOrderBy('r.id', 'ASC');
+
+    const [[found, total], attributes, summary] = await Promise.all([
+      // Every join is many-to-one, so offset/limit counts requests, not joined rows.
+      rows
+        .offset((page - 1) * pageSize)
+        .limit(pageSize)
+        .getManyAndCount(),
       this.permissions.attributesOf(user),
+      this.pendingSummary(user),
     ]);
-    // Safe: all three relations are loaded above.
+    // Safe: all three relations are joined above.
     const requests = found as PendingDeferral['request'][];
     const approved = await approvedDeferralsByCycle(
       em,
       requests.map((r) => r.cycleId),
     );
-    return requests.map((request) => {
+    const items = requests.map((request) => {
       const level = levelOf(
         request,
         request.equipment,
@@ -90,6 +142,34 @@ export class DeferralService {
         canDecide: attributes.has(ATTRIBUTE_FOR_LEVEL[level]),
       };
     });
+    return { items, total, page, pageSize, summary };
+  }
+
+  /**
+   * Counts over every pending request, ignoring search and paging. The level
+   * comes from §4.2 in code, so every pending row is read; there is at most
+   * one per equipment.
+   */
+  private async pendingSummary(user: AppUser): Promise<PendingSummary> {
+    const em = this.dataSource.manager;
+    const [found, attributes] = await Promise.all([
+      em.find(DeferralRequest, {
+        where: { status: 'pending' },
+        relations: { equipment: true, cycle: true },
+      }),
+      this.permissions.attributesOf(user),
+    ]);
+    const approved = await approvedDeferralsByCycle(
+      em,
+      found.map((r) => r.cycleId),
+    );
+    const decidable = found.filter((r) =>
+      attributes.has(
+        // Safe: both relations are loaded above.
+        ATTRIBUTE_FOR_LEVEL[levelOf(r, r.equipment!, r.cycle!, approved)],
+      ),
+    ).length;
+    return { pending: found.length, decidable };
   }
 
   /** Approves a pending request and moves the equipment's current due date to the requested date. */

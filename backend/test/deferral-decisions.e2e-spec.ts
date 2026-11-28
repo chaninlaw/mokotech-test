@@ -70,7 +70,7 @@ describe('GET /deferral-requests?status=pending', () => {
 
     const res = await list(SUPERVISOR).expect(200);
 
-    expect(res.body).toEqual([
+    expect(res.body.items).toEqual([
       {
         id: first,
         equipment: {
@@ -113,7 +113,7 @@ describe('GET /deferral-requests?status=pending', () => {
 
     const res = await list(SUPERVISOR).expect(200);
 
-    expect(res.body.map((r: { id: number }) => r.id)).toEqual([pending]);
+    expect(res.body.items.map((r: { id: number }) => r.id)).toEqual([pending]);
   });
 
   it.each([
@@ -126,8 +126,8 @@ describe('GET /deferral-requests?status=pending', () => {
 
       const res = await list(userId).expect(200);
 
-      expect(res.body).toHaveLength(1);
-      expect(res.body[0]).toMatchObject({
+      expect(res.body.items).toHaveLength(1);
+      expect(res.body.items[0]).toMatchObject({
         requiredLevel: 'standard',
         canDecide: false,
       });
@@ -140,7 +140,7 @@ describe('GET /deferral-requests?status=pending', () => {
 
     const res = await list(REQUESTER).expect(200);
 
-    expect(res.body[0]).toMatchObject({ canDecide: true });
+    expect(res.body.items[0]).toMatchObject({ canDecide: true });
   });
 
   it('refuses a list without X-User-Id with 401', async () => {
@@ -203,7 +203,7 @@ describe('POST /deferral-requests/:id/approve', () => {
 
     const res = await t.as(REQUESTER).get('/equipment').expect(200);
 
-    expect(res.body).toContainEqual(
+    expect(res.body.items).toContainEqual(
       expect.objectContaining({ id: 10, currentDueDate: '2026-02-01' }),
     );
   });
