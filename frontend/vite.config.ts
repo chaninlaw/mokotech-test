@@ -15,10 +15,14 @@ export default defineConfig({
     alias: { '@': path.resolve(import.meta.dirname, './src') },
   },
   server: {
-    // The API runs on :3000; the browser calls /api/* on the same origin.
+    // Uncommon dev ports so this app rarely clashes with other projects.
+    // strictPort: fail loudly instead of silently moving to another port.
+    port: Number(process.env.WEB_PORT ?? 35173),
+    strictPort: true,
+    // The API runs on :33000; the browser calls /api/* on the same origin.
     proxy: {
       '/api': {
-        target: process.env.API_URL ?? 'http://localhost:3000',
+        target: process.env.API_URL ?? 'http://localhost:33000',
         changeOrigin: true,
         rewrite: (p) => p.replace(/^\/api/, ''),
       },

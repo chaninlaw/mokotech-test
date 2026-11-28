@@ -6,19 +6,24 @@
 
 ต้องใช้ Node 20.19 ขึ้นไป และ Docker
 
+พอร์ต 5432, 3000 และ 5173 มักมีโปรเจกต์อื่นจองไว้ ตอน dev จึงใช้พอร์ตที่ชนยากแทน ได้แก่ Postgres `55432`, API `33000` และเว็บ `35173`
+
 ```sh
-docker compose up -d          # PostgreSQL 16 พร้อม seed.sql ที่พอร์ต 5432
+# PostgreSQL 16 พร้อม seed.sql ที่พอร์ต 55432
+docker compose -f docker-compose.yml -f scripts/dev-db.compose.yml up -d --wait
 
 cd backend
 npm ci
-export DATABASE_URL=postgresql://appuser:devpassword@localhost:5432/inspection
+export DATABASE_URL=postgresql://appuser:devpassword@localhost:55432/inspection
 npm run migration:run
-npm run start:dev             # API ที่ http://localhost:3000
+npm run start:dev             # API ที่ http://localhost:33000
 
 cd ../frontend
 npm ci
-npm run dev                   # เว็บที่ http://localhost:5173
+npm run dev                   # เว็บที่ http://localhost:35173
 ```
+
+`docker-compose.yml` ยังเป็นตามโจทย์ (พอร์ต 5432) `scripts/dev-db.compose.yml` ซ้อนทับเพื่อเปลี่ยนแค่พอร์ตของ DB และไม่ถูกโหลดเองถ้าไม่ระบุ `-f` ถ้าจะรันตามโจทย์เป๊ะ ๆ ก็ใช้ `docker compose up -d` แล้วตั้ง `DATABASE_URL` ไปที่ 5432 แทน ถ้าสลับไปมาระหว่างสองแบบ Compose จะสร้าง container `inspection-db` ใหม่ แต่ข้อมูลยังอยู่ใน volume เดิม
 
 หรือรันทั้งสองฝั่งใน terminal เดียวด้วย `scripts/dev-runner.sh` script จะรัน migration ก่อน แล้วรวม output ของ backend กับ frontend ไว้ด้วยกัน ทุกบรรทัดมีเวลาและป้ายสีบอกว่ามาจากฝั่งไหน บรรทัดที่ดูเป็น error จะมีแถบสีแดงนำหน้า กด Ctrl-C ทีเดียวก็หยุดทั้งคู่ ถ้าฝั่งใดฝั่งหนึ่งล้ม อีกฝั่งก็หยุดตาม
 
@@ -27,9 +32,9 @@ scripts/dev-runner.sh --with-db   # เปิด Postgres ด้วย docker co
 scripts/dev-runner.sh --help      # ตัวเลือกอื่น
 ```
 
-พอร์ต 5432, 3000 และ 5173 มักมีโปรเจกต์อื่นจองไว้ dev-runner จึงใช้พอร์ตที่ชนยากเป็นค่าตั้งต้น ได้แก่ Postgres `55432`, API `33000` และเว็บ `35173` (`http://localhost:35173`) เปลี่ยนได้ด้วย `DEV_DB_PORT`, `PORT` และ `WEB_PORT` ตอน `--with-db` script ส่ง `scripts/dev-db.compose.yml` ซ้อนเข้าไปเพื่อเปลี่ยนแค่พอร์ตของ DB ส่วน `docker-compose.yml` ยังเป็นตามโจทย์ ถ้าสลับไปมาระหว่าง `docker compose up` ตรง ๆ กับ dev-runner ก็จะสร้าง container `inspection-db` ใหม่ทุกครั้ง แต่ข้อมูลยังอยู่ใน volume เดิม
+dev-runner ใช้พอร์ตชุดเดียวกัน เปลี่ยนได้ด้วย `DEV_DB_PORT`, `PORT` และ `WEB_PORT`
 
-เว็บเรียก API ผ่าน `/api` แล้ว Vite proxy ต่อไปที่ `http://localhost:3000` ถ้า API อยู่พอร์ตอื่นก็ตั้ง `API_URL` ตอนรัน `npm run dev`
+เว็บเรียก API ผ่าน `/api` แล้ว Vite proxy ต่อไปที่ `http://localhost:33000` ถ้า API อยู่พอร์ตอื่นก็ตั้ง `API_URL` ตอนรัน `npm run dev` ส่วนพอร์ตของเว็บเปลี่ยนด้วย `WEB_PORT` Vite ตั้ง `strictPort` ไว้ ถ้าพอร์ตไม่ว่างจะล้มทันที ไม่ย้ายไปพอร์ตอื่นเอง
 
 ระบบไม่มี login ทุก request ระบุตัวผู้ใช้ด้วย header `X-User-Id` เลือกผู้ใช้ได้จาก dropdown มุมขวาบนของเว็บ `GET /users` เปิดให้เรียกได้โดยไม่ต้องมี header เพราะ dropdown ต้องโหลดรายชื่อมาให้เลือกก่อน ส่วน endpoint อื่นตอบ 401 เมื่อไม่มี header หรือ id ไม่ตรงกับผู้ใช้ในระบบ
 
@@ -37,13 +42,13 @@ scripts/dev-runner.sh --help      # ตัวเลือกอื่น
 
 ```sh
 cd backend
-DATABASE_URL=postgresql://appuser:devpassword@localhost:5434/inspection npm test
+DATABASE_URL=postgresql://appuser:devpassword@localhost:55433/inspection npm test
 ```
 
 test บูตแอปจริงต่อกับ `DATABASE_URL` รัน migration ครั้งเดียวก่อนเริ่ม แล้วแต่ละ test ใส่ข้อมูลของตัวเองและ `TRUNCATE` ทิ้งเมื่อจบ จึงห้ามชี้ไปที่ DB ที่มีข้อมูลจริงหรือ DB ที่ใช้ dev อยู่ ให้เปิด PostgreSQL อีกตัวที่ว่าง เช่น
 
 ```sh
-docker run -d --name inspection-test -p 5434:5432 \
+docker run -d --name inspection-test -p 55433:5432 \
   -e POSTGRES_USER=appuser -e POSTGRES_PASSWORD=devpassword -e POSTGRES_DB=inspection postgres:16
 ```
 

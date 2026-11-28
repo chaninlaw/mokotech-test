@@ -45,7 +45,7 @@ done
 
 export DEV_DB_PORT="${DEV_DB_PORT:-55432}"
 export PORT="${PORT:-33000}"
-WEB_PORT="${WEB_PORT:-35173}"
+export WEB_PORT="${WEB_PORT:-35173}"
 export DATABASE_URL="${DATABASE_URL:-postgresql://appuser:devpassword@localhost:$DEV_DB_PORT/inspection}"
 
 # ---------------------------------------------------------------- colours ---
@@ -172,8 +172,7 @@ trap 'cleanup; exit 130' INT TERM
 trap cleanup EXIT
 
 start backend "$C_BACKEND" backend npm run start:dev
-start frontend "$C_FRONTEND" frontend env API_URL="http://localhost:$PORT" \
-  npm run dev -- --port "$WEB_PORT" --strictPort
+start frontend "$C_FRONTEND" frontend env API_URL="http://localhost:$PORT" npm run dev
 
 say "API  ${BOLD}http://localhost:$PORT${RESET}   web  ${BOLD}http://localhost:$WEB_PORT${RESET}   (Ctrl-C to stop)"
 
