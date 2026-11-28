@@ -49,7 +49,7 @@ describe('GET /equipment', () => {
 
     const res = await t.as(1).get('/equipment').expect(200);
 
-    expect(res.body).toEqual([
+    expect(res.body.items).toEqual([
       {
         id: 11,
         tagNo: 'HVC-6001',
@@ -79,12 +79,17 @@ describe('GET /equipment', () => {
 
     const res = await t.as(1).get('/equipment').expect(200);
     const overdue = Object.fromEntries(
-      res.body.map((e: { id: number; isOverdue: boolean }) => [e.id, e.isOverdue]),
+      res.body.items.map((e: { id: number; isOverdue: boolean }) => [
+        e.id,
+        e.isOverdue,
+      ]),
     );
     expect(overdue).toEqual({ 1: true, 2: false });
 
     t.clock.set('2026-01-16');
     const later = await t.as(1).get('/equipment').expect(200);
-    expect(later.body.every((e: { isOverdue: boolean }) => e.isOverdue)).toBe(true);
+    expect(
+      later.body.items.every((e: { isOverdue: boolean }) => e.isOverdue),
+    ).toBe(true);
   });
 });

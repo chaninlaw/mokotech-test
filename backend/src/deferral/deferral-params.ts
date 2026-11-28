@@ -1,15 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
-import { parseUserId } from '../auth/current-user.guard.js';
+import { parseIdParam } from '../common/id-param.js';
 
 /** Parses the `:id` route param as a positive int4; anything else is a 400. */
-export function parseRequestId(param: string): number {
-  // Same rule as X-User-Id: a positive integer that fits a Postgres integer.
-  const id = parseUserId(param);
-  if (id === null) {
-    throw new BadRequestException('id must be a positive integer');
-  }
-  return id;
-}
+export const parseRequestId = parseIdParam;
 
 /**
  * Reads `decisionNote` from the reject body: trimmed, or null when it is

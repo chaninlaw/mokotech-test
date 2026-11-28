@@ -1,13 +1,6 @@
-import { useState } from 'react'
-import {
-  flexRender,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
-  useReactTable,
-} from '@tanstack/react-table'
-import type { ColumnDef, SortingState } from '@tanstack/react-table'
+import { useEffect, useEffectEvent, useState } from 'react'
+import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table'
+import type { ColumnDef } from '@tanstack/react-table'
 import { cn } from 'cn'
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -20,63 +13,88 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import type { ListState } from '@/lib/use-list-state'
 
-interface DataTableProps<TData, TValue> {
-  /** Must be a stable reference (memoized or module-level). */
+const FILTER_DELAY_MS = 300
+
+interface DataTableProps<TData extends { id: number }, TValue> {
+  /**
+   * Must be a stable reference (memoized or module-level). Column ids are the
+   * API's sort keys; set enableSorting: false on any column the API cannot sort.
+   */
   columns: ColumnDef<TData, TValue>[]
+  /** The rows of the current page. */
   data: TData[]
-  /** Initial sort; the user can change it by clicking headers. */
-  defaultSorting?: SortingState
+  /** Rows matching the search, across every page. */
+  total: number
+  /** Sort, search and page state, from useListState. */
+  list: ListState
+  /** A newer page is loading; the current one stays on screen, dimmed. */
+  isFetching?: boolean
   filterPlaceholder?: string
-  pageSize?: number
   emptyMessage?: string
 }
 
-/** Generic client-side data table: sorting, global text filter, pagination. */
-export function DataTable<TData, TValue>({
+/** Data table for a server-paged list: the API sorts, searches and pages; this only shows one page. */
+export function DataTable<TData extends { id: number }, TValue>({
   columns,
   data,
-  defaultSorting = [],
+  total,
+  list,
+  isFetching = false,
   filterPlaceholder = 'Filter...',
-  pageSize = 10,
   emptyMessage = 'No results.',
 }: DataTableProps<TData, TValue>) {
-  const [sorting, setSorting] = useState<SortingState>(defaultSorting)
-  const [globalFilter, setGlobalFilter] = useState('')
-
   const table = useReactTable({
     data,
     columns,
-    state: { sorting, globalFilter },
-    onSortingChange: setSorting,
-    onGlobalFilterChange: setGlobalFilter,
-    // Default global filter only covers string/number columns; each column can opt out
-    // with enableGlobalFilter: false.
-    globalFilterFn: 'includesString',
-    initialState: { pagination: { pageIndex: 0, pageSize } },
+    rowCount: total,
+    // Rows keep their identity across pages and sorts, so per-row state (an open
+    // reject form, a typed note) never moves onto a different request.
+    getRowId: (row) => String(row.id),
+    // The API sorts by one column.
+    enableMultiSort: false,
+    state: { sorting: list.sorting, pagination: list.pagination },
+    onSortingChange: list.onSortingChange,
+    onPaginationChange: list.onPaginationChange,
+    manualSorting: true,
+    manualPagination: true,
+    manualFiltering: true,
     getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
   })
 
-  const rowCount = table.getFilteredRowModel().rows.length
+  // Typing updates the box at once; the API is asked once typing pauses.
+  const [filterInput, setFilterInput] = useState(list.filter)
+  const sendFilter = useEffectEvent((value: string) => {
+    if (value !== list.filter) list.onFilterChange(value)
+  })
+  useEffect(() => {
+    const timer = setTimeout(() => sendFilter(filterInput), FILTER_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [filterInput])
+
   const pageCount = Math.max(table.getPageCount(), 1)
-  const pageIndex = table.getState().pagination.pageIndex
+  const pageIndex = list.pagination.pageIndex
+
+  // A decision can empty the last page; step back to the new last page.
+  const toLastPage = useEffectEvent(() => table.setPageIndex(pageCount - 1))
+  useEffect(() => {
+    if (!isFetching && pageIndex >= pageCount) toLastPage()
+  }, [isFetching, pageIndex, pageCount])
 
   return (
     <div className="overflow-hidden rounded-md border bg-card">
       <div className="border-b px-4 py-3">
         <Input
           type="search"
-          value={globalFilter}
-          onChange={(e) => setGlobalFilter(e.target.value)}
+          value={filterInput}
+          onChange={(e) => setFilterInput(e.target.value)}
           placeholder={filterPlaceholder}
           aria-label={filterPlaceholder}
           className="max-w-sm bg-background"
         />
       </div>
-      <Table>
+      <Table className={cn('transition-opacity', isFetching && 'opacity-60')} aria-busy={isFetching}>
         <TableHeader>
           {table.getHeaderGroups().map((headerGroup) => (
             <TableRow key={headerGroup.id} className="hover:bg-transparent">
@@ -130,7 +148,7 @@ export function DataTable<TData, TValue>({
           ) : (
             <TableRow className="hover:bg-transparent">
               <TableCell colSpan={columns.length} className="h-24 text-center text-steel">
-                {globalFilter ? `Nothing matches “${globalFilter}”.` : emptyMessage}
+                {list.filter ? `Nothing matches “${list.filter}”.` : emptyMessage}
               </TableCell>
             </TableRow>
           )}
@@ -138,7 +156,7 @@ export function DataTable<TData, TValue>({
       </Table>
       <div className="flex flex-wrap items-center justify-between gap-4 border-t px-4 py-3 text-sm text-steel">
         <span>
-          {rowCount} {rowCount === 1 ? 'row' : 'rows'}
+          {total} {total === 1 ? 'row' : 'rows'}
         </span>
         <div className="flex items-center gap-2">
           <span>

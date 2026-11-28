@@ -9,12 +9,12 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { api } from '@/lib/api'
+import { ApiError, api } from '@/lib/api'
 import type { Equipment } from '@/lib/api'
 import { useCurrentUserStore } from '@/lib/current-user-store'
 import { daysBetween, formatDate, pluralDays } from '@/lib/dates'
 import { useNoticeStore } from '@/lib/notice-store'
-import { deferralRequestsKey, equipmentKey, equipmentQuery } from '@/lib/queries'
+import { deferralRequestsKey, equipmentByIdQuery, equipmentKey } from '@/lib/queries'
 
 export const Route = createFileRoute('/equipment/$equipmentId/request')({
   component: RequestDeferralPage,
@@ -23,12 +23,15 @@ export const Route = createFileRoute('/equipment/$equipmentId/request')({
 function RequestDeferralPage() {
   const { equipmentId } = Route.useParams()
   const currentUserId = useCurrentUserStore((s) => s.currentUserId)
-  // There is no single-item endpoint; the list is small and usually cached already.
-  const { data, isPending, error } = useQuery({
-    ...equipmentQuery,
-    enabled: currentUserId !== null,
+  // Only digits reach the API; anything else is an unknown id here.
+  const id = /^\d+$/.test(equipmentId) ? Number(equipmentId) : null
+  const { data: equipment, isPending, error } = useQuery({
+    ...equipmentByIdQuery(id ?? 0),
+    enabled: currentUserId !== null && id !== null,
+    // A 404 will not turn into a 200 on retry.
+    retry: (count, err) => !(err instanceof ApiError && err.status === 404) && count < 3,
   })
-  const equipment = data?.find((e) => String(e.id) === equipmentId)
+  const notFound = id === null || (error instanceof ApiError && error.status === 404)
 
   return (
     <section>
@@ -42,7 +45,7 @@ function RequestDeferralPage() {
       <PageHeader title="Request a deferral">
         Ask for a later inspection date. A supervisor or department manager decides.
       </PageHeader>
-      {data && !equipment ? (
+      {notFound && currentUserId !== null ? (
         <p role="alert" className="rounded-md border-l-4 border-l-alarm bg-card px-4 py-3 text-alarm">
           There is no equipment with id {equipmentId}.
         </p>
