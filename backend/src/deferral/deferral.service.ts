@@ -170,11 +170,7 @@ export class DeferralService {
         throw new BadRequestException('decisionNote must not be empty');
       }
 
-      request.status = decision.status;
-      request.decidedById = user.id;
-      request.decidedAt = new Date();
-      request.decisionNote =
-        decision.status === 'rejected' ? decision.note : null;
+      settle(request, decision, user.id);
       if (decision.status === 'approved') {
         equipment.nextDueDate = request.requestedDueDate;
         await em.save(equipment);
@@ -231,10 +227,7 @@ export class DeferralService {
           // Expired: the system closes it, so there is no decider. Saved
           // before the insert below so the one-pending-per-equipment index
           // allows the new row.
-          pending.status = 'expired';
-          pending.decidedById = null;
-          pending.decidedAt = new Date();
-          pending.decisionNote = null;
+          settle(pending, { status: 'expired' }, null);
           await em.save(pending);
         }
 
@@ -276,6 +269,22 @@ export class DeferralService {
       throw err;
     }
   }
+}
+
+/**
+ * Moves `request` out of pending as `decision` says, recording who decided
+ * or closed it and when; `decidedById` null means the system closed it.
+ * Only a rejection keeps a note. Does not save.
+ */
+function settle(
+  request: DeferralRequest,
+  decision: Decision,
+  decidedById: number | null,
+): void {
+  request.status = decision.status;
+  request.decidedById = decidedById;
+  request.decidedAt = new Date();
+  request.decisionNote = decision.status === 'rejected' ? decision.note : null;
 }
 
 /** §4.2 level of `request`, given its equipment and cycle as read now and the approved counts per cycle. */
