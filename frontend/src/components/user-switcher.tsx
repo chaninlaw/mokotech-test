@@ -7,7 +7,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useCurrentUserStore } from '@/lib/current-user-store'
-import { usersQuery } from '@/lib/queries'
+import { usersKey, usersQuery } from '@/lib/queries'
 
 export function UserSwitcher() {
   const queryClient = useQueryClient()
@@ -22,9 +22,14 @@ export function UserSwitcher() {
       items={items}
       value={currentUserId}
       onValueChange={(id) => {
+        if (id === null || id === currentUserId) return
         setCurrentUserId(id)
-        // Server data depends on who is acting; drop everything cached.
-        queryClient.clear()
+        // Server data depends on who is acting, so drop every cached query
+        // except the user list itself: it is the same for everyone, and
+        // dropping it empties this Select, which then resets its value.
+        queryClient.removeQueries({
+          predicate: (query) => query.queryKey[0] !== usersKey[0],
+        })
       }}
     >
       <SelectTrigger className="w-64" aria-label="Current user">
