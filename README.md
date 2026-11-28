@@ -1,0 +1,63 @@
+# Equipment Inspection Deferral
+
+ระบบขอเลื่อนกำหนดตรวจสอบอุปกรณ์ แบ่งเป็น API (`backend/`, NestJS 12 + TypeORM + PostgreSQL) กับเว็บ (`frontend/`, React 19 + Vite 8) คำศัพท์ในโค้ดตาม `GLOSSARY.md` ส่วนการตัดสินใจหลักอยู่ใน `docs/adr/`
+
+## รันบนเครื่อง
+
+ต้องใช้ Node 20.19 ขึ้นไป และ Docker
+
+```sh
+docker compose up -d          # PostgreSQL 16 พร้อม seed.sql ที่พอร์ต 5432
+
+cd backend
+npm ci
+export DATABASE_URL=postgresql://appuser:devpassword@localhost:5432/inspection
+npm run migration:run
+npm run start:dev             # API ที่ http://localhost:3000
+
+cd ../frontend
+npm ci
+npm run dev                   # เว็บที่ http://localhost:5173
+```
+
+เว็บเรียก API ผ่าน `/api` แล้ว Vite proxy ต่อไปที่ `http://localhost:3000` ถ้า API อยู่พอร์ตอื่นก็ตั้ง `API_URL` ตอนรัน `npm run dev`
+
+ระบบไม่มี login ทุก request ระบุตัวผู้ใช้ด้วย header `X-User-Id` เลือกผู้ใช้ได้จาก dropdown มุมขวาบนของเว็บ `GET /users` เปิดให้เรียกได้โดยไม่ต้องมี header เพราะ dropdown ต้องโหลดรายชื่อมาให้เลือกก่อน ส่วน endpoint อื่นตอบ 401 เมื่อไม่มี header หรือ id ไม่ตรงกับผู้ใช้ในระบบ
+
+## Test
+
+```sh
+cd backend
+DATABASE_URL=postgresql://appuser:devpassword@localhost:5434/inspection npm test
+```
+
+test บูตแอปจริงต่อกับ `DATABASE_URL` รัน migration ครั้งเดียวก่อนเริ่ม แล้วแต่ละ test ใส่ข้อมูลของตัวเองและ `TRUNCATE` ทิ้งเมื่อจบ จึงห้ามชี้ไปที่ DB ที่มีข้อมูลจริงหรือ DB ที่ใช้ dev อยู่ ให้เปิด PostgreSQL อีกตัวที่ว่าง เช่น
+
+```sh
+docker run -d --name inspection-test -p 5434:5432 \
+  -e POSTGRES_USER=appuser -e POSTGRES_PASSWORD=devpassword -e POSTGRES_DB=inspection postgres:16
+```
+
+"วันนี้" ของระบบคือวันตามปฏิทิน `Asia/Bangkok` ซึ่งมาจาก `Clock` provider ทุกจุดที่เทียบวันที่กับวันนี้ต้อง inject ตัวนี้ test ก็ override เป็น `FixedClock` เพื่อกำหนดวันเอง
+
+## Migration
+
+baseline migration สร้าง `app_user` กับ `equipment` ด้วย `IF NOT EXISTS` และ DDL ชุดเดียวกับ `seed.sql` migration ชุดเดียวจึงรันได้ทั้งบน DB ใน docker ที่มี seed แล้ว และบน DB ว่างใน CI
+
+```sh
+npm run migration:show
+npm run migration:generate -- src/database/migrations/<Name>
+npm run typeorm -- schema:log   # ควรขึ้นว่า schema up to date
+```
+
+migration ที่ generate แล้วต้องเพิ่มเข้า array `migrations` ใน `src/database/data-source-options.ts` เอง เพราะเราไม่ใช้ glob ให้รายการเดียวกันใช้ได้ทั้งตอนรันจาก `src` ใน test และจาก `dist`
+
+CLI ของ TypeORM รันผ่าน `tsx` (`node --import tsx`) แทน `typeorm-ts-node-esm` ลองแล้วทั้งสองแบบใช้ได้กับ NestJS 12 ที่เป็น ESM แต่แบบหลังต้องติดตั้ง `ts-node` ซึ่งหยุดพัฒนาไปแล้ว ข้อแลกเปลี่ยนคือ `tsx` ไม่ emit decorator metadata ทุก column ใน entity จึงต้องระบุ `type` ให้ชัด
+
+## Frontend stack
+
+- TanStack Router แบบ file-based (`src/routes/`) ไฟล์ `src/routeTree.gen.ts` generate อัตโนมัติตอน `dev`/`build` และต้อง commit ไว้ เพราะ CI รัน lint กับ `tsc` ก่อน `vite build`
+- TanStack Query ถือ server state ทั้งหมด พอเปลี่ยนผู้ใช้ก็ล้าง cache ทั้งก้อน เพราะข้อมูลบางอย่างขึ้นกับว่าใครเป็นคนดู
+- Zustand เก็บแค่ `currentUserId` และ persist ลง localStorage
+- TanStack Table v8 (pin ไว้ที่ 8.21.3) ใช้ทำตารางแบบ sort, filter และแบ่งหน้าฝั่ง client ตาม pattern data-table ของ shadcn/ui ยังไม่ขึ้น v9 เพราะ API เปลี่ยนจากที่ recipe ของ shadcn เขียนไว้
+- TanStack Devtools (`@tanstack/react-devtools` pin ไว้ที่ 0.10.15 เพราะยังเป็น 0.x) เป็น shell เดียวที่รวม panel ของ Query และ Router โหลดเฉพาะตอน dev
