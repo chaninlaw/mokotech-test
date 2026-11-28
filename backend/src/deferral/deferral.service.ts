@@ -19,6 +19,7 @@ import type { Attribute } from '../permissions/attribute.js';
 import { PermissionService } from '../permissions/permission.service.js';
 import type { AppUser } from '../users/app-user.entity.js';
 import { DeferralRequest } from './deferral-request.entity.js';
+import { isExpired } from './expiry.js';
 import { InspectionCycle } from './inspection-cycle.entity.js';
 import { type RequiredLevel, requiredLevel } from './over-limit-policy.js';
 import type { SubmitDeferralInput } from './submit-deferral.dto.js';
@@ -38,11 +39,16 @@ export interface PendingDeferral {
     cycle: InspectionCycle;
   };
   requiredLevel: RequiredLevel;
+  /** The requested date is before today: it can only be closed, not approved or rejected. */
+  isExpired: boolean;
+  /** Whether `user` holds the attribute for `requiredLevel`: may decide it, or close it once expired. */
   canDecide: boolean;
 }
 
 type Decision =
-  { status: 'approved' } | { status: 'rejected'; note: string | null };
+  | { status: 'approved' }
+  | { status: 'rejected'; note: string | null }
+  | { status: 'expired' };
 
 @Injectable()
 export class DeferralService {
@@ -55,6 +61,7 @@ export class DeferralService {
   /** Every pending request, oldest first, with whether `user` may decide it. */
   async listPending(user: AppUser): Promise<PendingDeferral[]> {
     const em = this.dataSource.manager;
+    const today = this.clock.today();
     const [found, attributes] = await Promise.all([
       em.find(DeferralRequest, {
         where: { status: 'pending' },
@@ -79,6 +86,7 @@ export class DeferralService {
       return {
         request,
         requiredLevel: level,
+        isExpired: isExpired(request, today),
         canDecide: attributes.has(ATTRIBUTE_FOR_LEVEL[level]),
       };
     });
@@ -98,11 +106,18 @@ export class DeferralService {
     return this.decide(user, requestId, { status: 'rejected', note });
   }
 
+  /** Closes an expired request as `expired`, recording `user` as the one who closed it. Not a rejection. */
+  close(user: AppUser, requestId: number): Promise<DeferralRequest> {
+    return this.decide(user, requestId, { status: 'expired' });
+  }
+
   /**
    * Locks the request's equipment row, then re-reads the request so the
    * status check sees any decision committed while this one waited for the
    * lock: of two simultaneous decisions one wins and the other gets 422.
-   * Order of refusals: 404, 422 (already decided), 403, 400 (missing note).
+   * Closing is a decision too, allowed only once the request has expired.
+   * Order of refusals: 404, 422 (already decided), 422 (expired, or not
+   * expired when closing), 403, 400 (missing note).
    */
   private async decide(
     user: AppUser,
@@ -127,6 +142,17 @@ export class DeferralService {
       if (request.status !== 'pending') {
         throw new UnprocessableEntityException(
           `This deferral request is already ${request.status}`,
+        );
+      }
+      const expired = isExpired(request, this.clock.today());
+      if (decision.status === 'expired' && !expired) {
+        throw new UnprocessableEntityException(
+          'This deferral request has not expired; approve or reject it instead',
+        );
+      }
+      if (decision.status !== 'expired' && expired) {
+        throw new UnprocessableEntityException(
+          `This deferral request expired: ${request.requestedDueDate} has passed, so it can only be closed`,
         );
       }
 
@@ -180,12 +206,22 @@ export class DeferralService {
           );
         }
 
-        const pending = await em.existsBy(DeferralRequest, {
+        const pending = await em.findOneBy(DeferralRequest, {
           equipmentId: equipment.id,
           status: 'pending',
         });
-        if (pending) {
+        if (pending && !isExpired(pending, today)) {
           throw new UnprocessableEntityException(ALREADY_PENDING);
+        }
+        if (pending) {
+          // The system closes it: no decider. Saved before the insert below
+          // so the one-pending-per-equipment index allows the new row; a
+          // later refusal rolls this back with the rest of the transaction.
+          pending.status = 'expired';
+          pending.decidedById = null;
+          pending.decidedAt = new Date();
+          pending.decisionNote = null;
+          await em.save(pending);
         }
         // YYYY-MM-DD strings compare correctly as text.
         if (input.requestedDueDate <= equipment.nextDueDate) {

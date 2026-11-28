@@ -55,7 +55,9 @@ export interface PendingDeferralView {
   reason: string;
   createdAt: string;
   requiredLevel: RequiredLevel;
-  /** Whether the current user holds the attribute `requiredLevel` asks for. */
+  /** The requested date is before today; only closing is allowed. */
+  isExpired: boolean;
+  /** Whether the current user holds the attribute `requiredLevel` asks for (to decide, or to close once expired). */
   canDecide: boolean;
 }
 
@@ -79,6 +81,7 @@ function toView(r: DeferralRequest): DeferralRequestView {
 function toPendingView({
   request: r,
   requiredLevel,
+  isExpired,
   canDecide,
 }: PendingDeferral): PendingDeferralView {
   return {
@@ -97,6 +100,7 @@ function toPendingView({
     reason: r.reason,
     createdAt: r.createdAt.toISOString(),
     requiredLevel,
+    isExpired,
     canDecide,
   };
 }
@@ -148,5 +152,14 @@ export class DeferralController {
         readDecisionNote(body),
       ),
     );
+  }
+
+  @Post(':id/close')
+  @HttpCode(200)
+  async close(
+    @CurrentUser() user: AppUser,
+    @Param('id') id: string,
+  ): Promise<DeferralRequestView> {
+    return toView(await this.deferrals.close(user, parseRequestId(id)));
   }
 }

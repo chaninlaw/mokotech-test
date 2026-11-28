@@ -42,6 +42,16 @@ const columns: ColumnDef<PendingDeferralRequest>[] = [
     header: 'Requested',
     enableGlobalFilter: false,
     sortingFn: 'text',
+    cell: ({ row }) => (
+      <div className="flex flex-col items-start gap-1">
+        <span>{row.original.requestedDueDate}</span>
+        {row.original.isExpired && (
+          <span className="rounded-md bg-destructive/10 px-1.5 py-0.5 text-xs font-medium text-destructive">
+            Expired
+          </span>
+        )}
+      </div>
+    ),
   },
   {
     accessorKey: 'reason',
@@ -61,26 +71,60 @@ const columns: ColumnDef<PendingDeferralRequest>[] = [
     enableSorting: false,
     enableGlobalFilter: false,
     cell: ({ row }) =>
-      row.original.canDecide ? (
-        <DecisionActions request={row.original} />
-      ) : (
+      !row.original.canDecide ? (
         <span className="text-xs text-muted-foreground">Not yours to decide</span>
+      ) : row.original.isExpired ? (
+        <CloseAction request={row.original} />
+      ) : (
+        <DecisionActions request={row.original} />
       ),
   },
 ]
 
-/** Approve, or reject with a note. The API enforces every rule; its message is shown as-is. */
-function DecisionActions({ request }: { request: PendingDeferralRequest }) {
+/** Both lists go stale after a decision: approval moves the equipment's current due date. */
+function useRefreshAfterDecision() {
   const queryClient = useQueryClient()
-  const [rejecting, setRejecting] = useState(false)
-  const [note, setNote] = useState('')
-
-  // Approval moves the equipment's current due date, so both lists go stale.
-  const refresh = () =>
+  return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: equipmentKey }),
       queryClient.invalidateQueries({ queryKey: deferralRequestsKey }),
     ])
+}
+
+/** An expired request can only be closed; closing is not a rejection and leaves the due date alone. */
+function CloseAction({ request }: { request: PendingDeferralRequest }) {
+  const refresh = useRefreshAfterDecision()
+  const close = useMutation({ mutationFn: api.closeDeferral, onSuccess: refresh })
+
+  return (
+    <div className="flex w-56 flex-col gap-2">
+      <p className="text-xs text-muted-foreground">
+        The requested date has passed, so it can no longer be approved.
+      </p>
+      <div>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={close.isPending}
+          onClick={() => close.mutate(request.id)}
+        >
+          {close.isPending ? 'Closing...' : 'Close as expired'}
+        </Button>
+      </div>
+      {close.error && (
+        <p role="alert" className="text-xs text-destructive">
+          {close.error.message}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** Approve, or reject with a note. The API enforces every rule; its message is shown as-is. */
+function DecisionActions({ request }: { request: PendingDeferralRequest }) {
+  const [rejecting, setRejecting] = useState(false)
+  const [note, setNote] = useState('')
+  const refresh = useRefreshAfterDecision()
   const approve = useMutation({ mutationFn: api.approveDeferral, onSuccess: refresh })
   const reject = useMutation({ mutationFn: api.rejectDeferral, onSuccess: refresh })
 

@@ -87,6 +87,7 @@ describe('GET /deferral-requests?status=pending', () => {
         reason: 'Pump parts late',
         createdAt: expect.any(String),
         requiredLevel: 'standard',
+        isExpired: false,
         canDecide: true,
       },
       expect.objectContaining({

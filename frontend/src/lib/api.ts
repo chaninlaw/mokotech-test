@@ -61,7 +61,9 @@ export interface PendingDeferralRequest {
   reason: string
   createdAt: string
   requiredLevel: RequiredLevel
-  /** Whether the current user may approve or reject it, computed by the API. */
+  /** The requested date is before today (Asia/Bangkok): it can only be closed, not approved or rejected. */
+  isExpired: boolean
+  /** Whether the current user may decide it (or close it, once expired), computed by the API. */
   canDecide: boolean
 }
 
@@ -109,4 +111,6 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ decisionNote }),
     }),
+  closeDeferral: (id: number) =>
+    apiFetch<DeferralRequest>(`/deferral-requests/${id}/close`, { method: 'POST' }),
 }
