@@ -33,10 +33,10 @@ const MS_PER_DAY = 86_400_000;
 
 /** Calendar days from `from` to `to` (both `YYYY-MM-DD`), counted in UTC so no time zone shifts them. */
 function daysBetween(from: string, to: string): number {
-  return (utcDay(to) - utcDay(from)) / MS_PER_DAY;
+  return (utcMidnightMs(to) - utcMidnightMs(from)) / MS_PER_DAY;
 }
 
-function utcDay(date: string): number {
+function utcMidnightMs(date: string): number {
   const [y, m, d] = date.split('-').map(Number);
   return Date.UTC(y, m - 1, d);
 }

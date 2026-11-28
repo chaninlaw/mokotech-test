@@ -20,11 +20,8 @@ import type {
   DeferralRequest,
   DeferralStatus,
 } from './deferral-request.entity.js';
-import {
-  DeferralService,
-  type PendingDeferral,
-  type RequiredLevel,
-} from './deferral.service.js';
+import { DeferralService, type PendingDeferral } from './deferral.service.js';
+import type { RequiredLevel } from './over-limit-policy.js';
 import { parseSubmitDeferral } from './submit-deferral.dto.js';
 
 export interface DeferralRequestView {

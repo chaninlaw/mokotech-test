@@ -23,8 +23,6 @@ import { InspectionCycle } from './inspection-cycle.entity.js';
 import { type RequiredLevel, requiredLevel } from './over-limit-policy.js';
 import type { SubmitDeferralInput } from './submit-deferral.dto.js';
 
-export type { RequiredLevel } from './over-limit-policy.js';
-
 const UNIQUE_VIOLATION = '23505';
 const ALREADY_PENDING = 'This equipment already has a pending deferral request';
 
@@ -72,12 +70,12 @@ export class DeferralService {
       requests.map((r) => r.cycleId),
     );
     return requests.map((request) => {
-      const level = requiredLevel({
-        criticality: request.equipment.criticality,
-        approvedDeferrals: approved.get(request.cycleId) ?? 0,
-        originalDueDate: request.cycle.originalDueDate,
-        requestedDueDate: request.requestedDueDate,
-      });
+      const level = levelOf(
+        request,
+        request.equipment,
+        request.cycle,
+        approved,
+      );
       return {
         request,
         requiredLevel: level,
@@ -137,13 +135,8 @@ export class DeferralService {
         id: request.cycleId,
       });
       const approved = await approvedDeferralsByCycle(em, [request.cycleId]);
-      const level = requiredLevel({
-        criticality: equipment.criticality,
-        approvedDeferrals: approved.get(request.cycleId) ?? 0,
-        originalDueDate: cycle.originalDueDate,
-        requestedDueDate: request.requestedDueDate,
-      });
-      const attribute = ATTRIBUTE_FOR_LEVEL[level];
+      const attribute =
+        ATTRIBUTE_FOR_LEVEL[levelOf(request, equipment, cycle, approved)];
       if (!(await this.permissions.has(user, attribute))) {
         throw new ForbiddenException(`Requires the ${attribute} attribute`);
       }
@@ -244,6 +237,21 @@ export class DeferralService {
       throw err;
     }
   }
+}
+
+/** §4.2 level of `request`, given its equipment and cycle as read now and the approved counts per cycle. */
+function levelOf(
+  request: DeferralRequest,
+  equipment: Equipment,
+  cycle: InspectionCycle,
+  approvedByCycle: Map<number, number>,
+): RequiredLevel {
+  return requiredLevel({
+    criticality: equipment.criticality,
+    approvedDeferrals: approvedByCycle.get(request.cycleId) ?? 0,
+    originalDueDate: cycle.originalDueDate,
+    requestedDueDate: request.requestedDueDate,
+  });
 }
 
 /** Approved deferrals per cycle id; cycles without any are absent. Only `approved` counts toward §4.2. */

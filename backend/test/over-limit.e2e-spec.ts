@@ -88,7 +88,7 @@ describe('Policy §4.2: over-limit requests', () => {
     });
   }
 
-  it('lets a supervisor approve the first A deferral and sends the second to a department manager', async () => {
+  it('lets a supervisor approve the first A request and sends the second to a department manager', async () => {
     const first = await submit(20, '2026-02-01');
     await expectStandard(first);
     await approve(SUPERVISOR, first).expect(200);
