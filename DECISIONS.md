@@ -35,5 +35,5 @@
 ## 5. วิธีทำงานและเครื่องมือที่ใช้
 
 - **TypeORM** เพราะ row lock, `@Check` และ partial index ทำผ่าน ORM ได้ และ CI ไม่ต้อง generate client (ADR 0001)
-- **Frontend** React 19 + Vite 8 ตามโจทย์ TanStack Query ถือ server state และล้าง cache ตอนสลับผู้ใช้ เพราะปุ่มตัดสินขึ้นกับคนดู Zustand เก็บผู้ใช้ปัจจุบันกับข้อความยืนยันหลัง action TanStack Table ให้ sort/filter มาแทบฟรี
-- **AI** ไม่ได้เขียนโค้ดเองสักบรรทัด ใช้ Agentic Engineering Workflow กับ Claude Code ให้ agent ไล่ถาม requirement เป็น ADR และ spec ใน GitHub issue แล้ว implement แบบ TDD ทีละ issue
+- **Frontend** React 19 + Vite 8 ตามโจทย์ TanStack Query ถือ server state และล้าง cache ตอนสลับผู้ใช้ เพราะปุ่มตัดสินขึ้นกับคนดู Zustand เก็บผู้ใช้ปัจจุบันกับข้อความยืนยันหลัง action paging ทำที่ server แทน client ตาม recipe ของ shadcn แม้โจทย์ไม่ได้ขอ เพื่อให้ถูกตั้งแต่แรก และเป็นแบบของ `common/`
+- **AI** เราไม่ได้พิมพ์โค้ดเองสักบรรทัด Claude Code เขียนทั้งหมดผ่าน Agentic Engineering Workflow ให้ agent ไล่ถาม requirement เป็น ADR และ spec ใน GitHub issue แล้ว implement แบบ TDD ทีละ issue
