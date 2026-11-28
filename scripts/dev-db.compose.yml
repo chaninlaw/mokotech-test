@@ -1,0 +1,7 @@
+# Used only by scripts/dev-runner.sh --with-db, on top of docker-compose.yml.
+# Publishes Postgres on an uncommon host port instead of 5432, so it does not
+# clash with another project's database. Not auto-loaded by `docker compose`.
+services:
+  db:
+    ports: !override
+      - "${DEV_DB_PORT:-55432}:5432"

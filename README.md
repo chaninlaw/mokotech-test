@@ -27,6 +27,8 @@ scripts/dev-runner.sh --with-db   # เปิด Postgres ด้วย docker co
 scripts/dev-runner.sh --help      # ตัวเลือกอื่น
 ```
 
+พอร์ต 5432, 3000 และ 5173 มักมีโปรเจกต์อื่นจองไว้ dev-runner จึงใช้พอร์ตที่ชนยากเป็นค่าตั้งต้น ได้แก่ Postgres `55432`, API `33000` และเว็บ `35173` (`http://localhost:35173`) เปลี่ยนได้ด้วย `DEV_DB_PORT`, `PORT` และ `WEB_PORT` ตอน `--with-db` script ส่ง `scripts/dev-db.compose.yml` ซ้อนเข้าไปเพื่อเปลี่ยนแค่พอร์ตของ DB ส่วน `docker-compose.yml` ยังเป็นตามโจทย์ ถ้าสลับไปมาระหว่าง `docker compose up` ตรง ๆ กับ dev-runner ก็จะสร้าง container `inspection-db` ใหม่ทุกครั้ง แต่ข้อมูลยังอยู่ใน volume เดิม
+
 เว็บเรียก API ผ่าน `/api` แล้ว Vite proxy ต่อไปที่ `http://localhost:3000` ถ้า API อยู่พอร์ตอื่นก็ตั้ง `API_URL` ตอนรัน `npm run dev`
 
 ระบบไม่มี login ทุก request ระบุตัวผู้ใช้ด้วย header `X-User-Id` เลือกผู้ใช้ได้จาก dropdown มุมขวาบนของเว็บ `GET /users` เปิดให้เรียกได้โดยไม่ต้องมี header เพราะ dropdown ต้องโหลดรายชื่อมาให้เลือกก่อน ส่วน endpoint อื่นตอบ 401 เมื่อไม่มี header หรือ id ไม่ตรงกับผู้ใช้ในระบบ

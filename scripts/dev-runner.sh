@@ -4,12 +4,18 @@
 #
 #   scripts/dev-runner.sh [--with-db] [--skip-migrate]
 #
-#   --with-db        start the docker compose Postgres first and wait until healthy
+#   --with-db        start the docker compose Postgres first (published on
+#                    DEV_DB_PORT via scripts/dev-db.compose.yml) and wait
+#                    until healthy
 #   --skip-migrate   do not run `npm run migration:run` before starting
 #
 # Environment:
-#   DATABASE_URL   default: the docker compose database on localhost:5432
-#   PORT           API port (default 3000); the frontend proxy follows it
+# Dev ports default to uncommon numbers so they rarely clash with other
+# projects (5432/3000/5173 are taken by half the world):
+#   DEV_DB_PORT    Postgres host port (default 55432)
+#   PORT           API port (default 33000); the frontend proxy follows it
+#   WEB_PORT       Vite port (default 35173, strict: fails instead of moving)
+#   DATABASE_URL   default: the dev database on localhost:$DEV_DB_PORT
 #   NO_COLOR       set to disable colours (also off when stdout is not a TTY,
 #                  unless FORCE_COLOR is set)
 #
@@ -27,7 +33,7 @@ for arg in "$@"; do
     --with-db) WITH_DB=1 ;;
     --skip-migrate) MIGRATE=0 ;;
     -h | --help)
-      sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
+      awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"
       exit 0
       ;;
     *)
@@ -37,8 +43,10 @@ for arg in "$@"; do
   esac
 done
 
-export DATABASE_URL="${DATABASE_URL:-postgresql://appuser:devpassword@localhost:5432/inspection}"
-export PORT="${PORT:-3000}"
+export DEV_DB_PORT="${DEV_DB_PORT:-55432}"
+export PORT="${PORT:-33000}"
+WEB_PORT="${WEB_PORT:-35173}"
+export DATABASE_URL="${DATABASE_URL:-postgresql://appuser:devpassword@localhost:$DEV_DB_PORT/inspection}"
 
 # ---------------------------------------------------------------- colours ---
 if [[ -z "${NO_COLOR:-}" && (-t 1 || -n "${FORCE_COLOR:-}") ]]; then
@@ -96,8 +104,11 @@ for app in backend frontend; do
 done
 
 if ((WITH_DB)); then
-  say "starting Postgres (docker compose up -d --wait db)"
-  (cd "$ROOT" && docker compose up -d --wait db) 2>&1 | prefix db "$C_DB"
+  say "starting Postgres on localhost:$DEV_DB_PORT (docker compose)"
+  # docker-compose.yml stays as the assignment ships it (5432); the override
+  # only swaps the published port, and only when this script asks for it.
+  (cd "$ROOT" && docker compose -f docker-compose.yml -f scripts/dev-db.compose.yml \
+    up -d --wait db) 2>&1 | prefix db "$C_DB"
   [[ ${PIPESTATUS[0]} -eq 0 ]] || die "Postgres did not start"
 fi
 
@@ -161,9 +172,10 @@ trap 'cleanup; exit 130' INT TERM
 trap cleanup EXIT
 
 start backend "$C_BACKEND" backend npm run start:dev
-start frontend "$C_FRONTEND" frontend env API_URL="http://localhost:$PORT" npm run dev
+start frontend "$C_FRONTEND" frontend env API_URL="http://localhost:$PORT" \
+  npm run dev -- --port "$WEB_PORT" --strictPort
 
-say "API  ${BOLD}http://localhost:$PORT${RESET}   web  ${BOLD}http://localhost:5173${RESET}   (Ctrl-C to stop)"
+say "API  ${BOLD}http://localhost:$PORT${RESET}   web  ${BOLD}http://localhost:$WEB_PORT${RESET}   (Ctrl-C to stop)"
 
 # bash 3.2 has no `wait -n`: poll until either server exits.
 while :; do
