@@ -43,7 +43,26 @@ export interface DeferralRequest {
   requestedDueDate: string
   reason: string
   status: DeferralStatus
+  decidedById: number | null
+  decidedAt: string | null
+  decisionNote: string | null
   createdAt: string
+}
+
+/** Standard requests are decided by `deferral.approve`; over-limit ones by `deferral.approve_over_limit`. */
+export type RequiredLevel = 'standard' | 'over_limit'
+
+export interface PendingDeferralRequest {
+  id: number
+  equipment: Pick<Equipment, 'id' | 'tagNo' | 'name' | 'location' | 'criticality' | 'currentDueDate'>
+  requester: Pick<User, 'id' | 'fullName'>
+  previousDueDate: string
+  requestedDueDate: string
+  reason: string
+  createdAt: string
+  requiredLevel: RequiredLevel
+  /** Whether the current user may approve or reject it, computed by the API. */
+  canDecide: boolean
 }
 
 export class ApiError extends Error {
@@ -81,5 +100,13 @@ export const api = {
     apiFetch<DeferralRequest>('/deferral-requests', {
       method: 'POST',
       body: JSON.stringify(input),
+    }),
+  pendingDeferrals: () => apiFetch<PendingDeferralRequest[]>('/deferral-requests?status=pending'),
+  approveDeferral: (id: number) =>
+    apiFetch<DeferralRequest>(`/deferral-requests/${id}/approve`, { method: 'POST' }),
+  rejectDeferral: ({ id, decisionNote }: { id: number; decisionNote: string }) =>
+    apiFetch<DeferralRequest>(`/deferral-requests/${id}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ decisionNote }),
     }),
 }

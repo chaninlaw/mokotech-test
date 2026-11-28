@@ -14,3 +14,9 @@ export const equipmentQuery = queryOptions({
   queryKey: equipmentKey,
   queryFn: api.equipment,
 })
+
+export const pendingDeferralsQuery = queryOptions({
+  // Under deferralRequestsKey so every mutation that invalidates that prefix refreshes it.
+  queryKey: [...deferralRequestsKey, 'pending'],
+  queryFn: api.pendingDeferrals,
+})

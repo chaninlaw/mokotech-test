@@ -10,11 +10,17 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as PendingRouteImport } from './routes/pending'
 import { Route as EquipmentEquipmentIdRequestRouteImport } from './routes/equipment.$equipmentId.request'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PendingRoute = PendingRouteImport.update({
+  id: '/pending',
+  path: '/pending',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EquipmentEquipmentIdRequestRoute =
@@ -26,27 +32,31 @@ const EquipmentEquipmentIdRequestRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/pending': typeof PendingRoute
   '/equipment/$equipmentId/request': typeof EquipmentEquipmentIdRequestRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/pending': typeof PendingRoute
   '/equipment/$equipmentId/request': typeof EquipmentEquipmentIdRequestRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/pending': typeof PendingRoute
   '/equipment/$equipmentId/request': typeof EquipmentEquipmentIdRequestRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/equipment/$equipmentId/request'
+  fullPaths: '/' | '/pending' | '/equipment/$equipmentId/request'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/equipment/$equipmentId/request'
-  id: '__root__' | '/' | '/equipment/$equipmentId/request'
+  to: '/' | '/pending' | '/equipment/$equipmentId/request'
+  id: '__root__' | '/' | '/pending' | '/equipment/$equipmentId/request'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  PendingRoute: typeof PendingRoute
   EquipmentEquipmentIdRequestRoute: typeof EquipmentEquipmentIdRequestRoute
 }
 
@@ -57,6 +67,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pending': {
+      id: '/pending'
+      path: '/pending'
+      fullPath: '/pending'
+      preLoaderRoute: typeof PendingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/equipment/$equipmentId/request': {
@@ -71,6 +88,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  PendingRoute: PendingRoute,
   EquipmentEquipmentIdRequestRoute: EquipmentEquipmentIdRequestRoute,
 }
 export const routeTree = rootRouteImport

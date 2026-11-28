@@ -1,4 +1,6 @@
 import {
+  BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
   UnprocessableEntityException,
@@ -7,6 +9,8 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { type DataSource, IsNull, QueryFailedError } from 'typeorm';
 import { Clock } from '../clock/clock.js';
 import { Equipment } from '../equipment/equipment.entity.js';
+import type { Attribute } from '../permissions/attribute.js';
+import { PermissionService } from '../permissions/permission.service.js';
 import type { AppUser } from '../users/app-user.entity.js';
 import { DeferralRequest } from './deferral-request.entity.js';
 import { InspectionCycle } from './inspection-cycle.entity.js';
@@ -15,12 +19,123 @@ import type { SubmitDeferralInput } from './submit-deferral.dto.js';
 const UNIQUE_VIOLATION = '23505';
 const ALREADY_PENDING = 'This equipment already has a pending deferral request';
 
+/** Who may decide a request: holders of `deferral.approve`, or of `deferral.approve_over_limit` (§4.2). */
+export type RequiredLevel = 'standard' | 'over_limit';
+
+const ATTRIBUTE_FOR_LEVEL: Record<RequiredLevel, Attribute> = {
+  standard: 'deferral.approve',
+  over_limit: 'deferral.approve_over_limit',
+};
+
+export interface PendingDeferral {
+  request: DeferralRequest & { equipment: Equipment; requestedBy: AppUser };
+  requiredLevel: RequiredLevel;
+  canDecide: boolean;
+}
+
+type Decision =
+  { status: 'approved' } | { status: 'rejected'; note: string | null };
+
 @Injectable()
 export class DeferralService {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly clock: Clock,
+    private readonly permissions: PermissionService,
   ) {}
+
+  /** The level a request needs to be decided. Every request is standard until the §4.2 policy is wired in. */
+  private requiredLevel(_request: DeferralRequest): RequiredLevel {
+    return 'standard';
+  }
+
+  /** Every pending request, oldest first, with whether `user` may decide it. */
+  async listPending(user: AppUser): Promise<PendingDeferral[]> {
+    const [requests, attributes] = await Promise.all([
+      this.dataSource.manager.find(DeferralRequest, {
+        where: { status: 'pending' },
+        relations: { equipment: true, requestedBy: true },
+        order: { createdAt: 'ASC', id: 'ASC' },
+      }),
+      this.permissions.attributesOf(user),
+    ]);
+    return requests.map((request) => {
+      const requiredLevel = this.requiredLevel(request);
+      return {
+        // Safe: both relations are loaded above.
+        request: request as PendingDeferral['request'],
+        requiredLevel,
+        canDecide: attributes.has(ATTRIBUTE_FOR_LEVEL[requiredLevel]),
+      };
+    });
+  }
+
+  /** Approves a pending request and moves the equipment's current due date to the requested date. */
+  approve(user: AppUser, requestId: number): Promise<DeferralRequest> {
+    return this.decide(user, requestId, { status: 'approved' });
+  }
+
+  /** Rejects a pending request; `note` must be non-empty (null is a 400 after the permission check). */
+  reject(
+    user: AppUser,
+    requestId: number,
+    note: string | null,
+  ): Promise<DeferralRequest> {
+    return this.decide(user, requestId, { status: 'rejected', note });
+  }
+
+  /**
+   * Locks the request's equipment row, then re-reads the request so the
+   * status check sees any decision committed while this one waited for the
+   * lock: of two simultaneous decisions one wins and the other gets 422.
+   * Order of refusals: 404, 422 (already decided), 403, 400 (missing note).
+   */
+  private async decide(
+    user: AppUser,
+    requestId: number,
+    decision: Decision,
+  ): Promise<DeferralRequest> {
+    return this.dataSource.transaction(async (em) => {
+      const found = await em.findOne(DeferralRequest, {
+        where: { id: requestId },
+        select: { id: true, equipmentId: true },
+      });
+      if (!found) {
+        throw new NotFoundException(`Deferral request ${requestId} not found`);
+      }
+      const equipment = await em.findOneOrFail(Equipment, {
+        where: { id: found.equipmentId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      const request = await em.findOneByOrFail(DeferralRequest, {
+        id: requestId,
+      });
+      if (request.status !== 'pending') {
+        throw new UnprocessableEntityException(
+          `This deferral request is already ${request.status}`,
+        );
+      }
+
+      const attribute = ATTRIBUTE_FOR_LEVEL[this.requiredLevel(request)];
+      if (!(await this.permissions.has(user, attribute))) {
+        throw new ForbiddenException(`Requires the ${attribute} attribute`);
+      }
+      if (decision.status === 'rejected' && decision.note === null) {
+        throw new BadRequestException('decisionNote must not be empty');
+      }
+
+      request.status = decision.status;
+      request.decidedById = user.id;
+      request.decidedAt = new Date();
+      request.decisionNote =
+        decision.status === 'rejected' ? decision.note : null;
+      if (decision.status === 'approved') {
+        equipment.nextDueDate = request.requestedDueDate;
+        await em.save(equipment);
+      }
+      return em.save(request);
+    });
+  }
 
   /**
    * Stores a pending deferral request in the equipment's open inspection
