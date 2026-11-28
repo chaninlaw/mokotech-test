@@ -1,10 +1,22 @@
 import { BadRequestException } from '@nestjs/common';
-import { parseUserId } from '../auth/current-user.guard.js';
+
+const INT4_MAX = 2_147_483_647;
+
+/**
+ * Parses a positive integer that fits a Postgres `integer` column, as used
+ * for ids in route params and the X-User-Id header. Anything else is null.
+ */
+export function parsePositiveInt4(value: unknown): number | null {
+  if (typeof value !== 'string' || !/^[1-9]\d{0,9}$/.test(value)) {
+    return null;
+  }
+  const n = Number(value);
+  return n <= INT4_MAX ? n : null;
+}
 
 /** Parses an `:id` route param as a positive int4; anything else is a 400. */
 export function parseIdParam(param: string): number {
-  // Same rule as X-User-Id: a positive integer that fits a Postgres integer.
-  const id = parseUserId(param);
+  const id = parsePositiveInt4(param);
   if (id === null) {
     throw new BadRequestException('id must be a positive integer');
   }

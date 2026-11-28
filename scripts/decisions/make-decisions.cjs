@@ -62,7 +62,7 @@ const body = [
   li('action ที่เปลี่ยนสถานะ lock แถว `equipment` (`pessimistic_write`) ก่อนอ่านประวัติ สองคนอนุมัติพร้อมกันจึงสำเร็จแค่คนเดียว constraint ข้างบนเป็นด่านสุดท้าย'),
 
   h('4. สิ่งที่ตัดออก/ยังไม่ทำในตอนนี้'),
-  p('ตัดเพราะโจทย์ไม่ได้ขอ และเราเลือกส่งเฉพาะส่วนที่มั่นใจว่าถูก ถ้ามีเวลาเพิ่มจะทำตามลำดับนี้'),
+  p('ตัดเพราะโจทย์ไม่ได้ขอ และผมเลือกส่งเฉพาะส่วนที่มั่นใจว่าถูก ถ้ามีเวลาเพิ่มจะทำตามลำดับนี้'),
   li('ความเห็นใต้คำขอ ตอนนี้มีแค่ `reason` กับ `decision_note`', 'number2'),
   li('ให้ผู้ยื่นยกเลิกหรือแก้คำขอที่รออยู่', 'number2'),
   li('การปิดรอบการตรวจสอบ (มี `closed_at` รองรับแล้ว)', 'number2'),
@@ -71,8 +71,8 @@ const body = [
 
   h('5. วิธีทำงานและเครื่องมือที่ใช้'),
   li('**TypeORM** เพราะ row lock, `@Check` และ partial index ทำผ่าน ORM ได้ และ CI ไม่ต้อง generate client (ADR 0001)'),
-  li('**Frontend** React 19 + Vite 8 ตามโจทย์ TanStack Query ถือ server state และล้าง cache ตอนสลับผู้ใช้ เพราะปุ่มตัดสินขึ้นกับคนดู Zustand เก็บผู้ใช้ปัจจุบันกับข้อความยืนยันหลัง action TanStack Table ให้ sort/filter มาแทบฟรี'),
-  li('**AI** ไม่ได้เขียนโค้ดเองสักบรรทัด ใช้ Agentic Engineering Workflow กับ Claude Code ให้ agent ไล่ถาม requirement เป็น ADR และ spec ใน GitHub issue แล้ว implement แบบ TDD ทีละ issue'),
+  li('**Frontend** React 19 + Vite 8 ตามโจทย์ TanStack Query ถือ server state และล้าง cache ตอนสลับผู้ใช้ เพราะปุ่มตัดสินขึ้นกับคนดู Zustand เก็บผู้ใช้ปัจจุบันกับข้อความยืนยันหลัง action paging ทำที่ server แทน client ตาม recipe ของ shadcn แม้โจทย์ไม่ได้ขอ เพื่อให้ถูกตั้งแต่แรก และเป็นแบบของ `common/`'),
+  li('**AI** ผมไม่ได้พิมพ์โค้ดเองสักบรรทัด Claude Code เขียนทั้งหมดผ่าน Agentic Engineering Workflow ให้ agent ไล่ถาม requirement เป็น ADR และ spec ใน GitHub issue แล้ว implement แบบ TDD ทีละ issue'),
 ];
 
 const doc = new Document({

@@ -74,5 +74,5 @@ CLI ของ TypeORM รันผ่าน `tsx` (`node --import tsx`) แท�
 - TanStack Router แบบ file-based (`src/routes/`) ไฟล์ `src/routeTree.gen.ts` generate อัตโนมัติตอน `dev`/`build` และต้อง commit ไว้ เพราะ CI รัน lint กับ `tsc` ก่อน `vite build`
 - TanStack Query ถือ server state ทั้งหมด พอเปลี่ยนผู้ใช้ก็ล้าง cache ทุก query เพราะข้อมูลบางอย่างขึ้นกับว่าใครเป็นคนดู ยกเว้นรายชื่อผู้ใช้ที่เหมือนกันทุกคน ถ้าล้างรายชื่อไปด้วย Select จะไม่มีตัวเลือกเหลือแล้ว reset ค่าผู้ใช้ทิ้ง
 - Zustand เก็บ `currentUserId` ซึ่ง persist ลง localStorage กับข้อความยืนยันหลัง action (`notice-store.ts`) ซึ่งไม่ persist และแสดงเฉพาะบนหน้าที่เกิด action
-- TanStack Table v8 (pin ไว้ที่ 8.21.3) ใช้ทำตารางแบบ sort, filter และแบ่งหน้าฝั่ง client ตาม pattern data-table ของ shadcn/ui ยังไม่ขึ้น v9 เพราะ API เปลี่ยนจากที่ recipe ของ shadcn เขียนไว้
+- TanStack Table v8 (pin ไว้ที่ 8.21.3) ถือ state ของตาราง ส่วน search, sort และแบ่งหน้าทำที่ API (`manualSorting`, `manualPagination`) โครงตารางมาจาก pattern data-table ของ shadcn/ui ยังไม่ขึ้น v9 เพราะ API เปลี่ยนจากที่ recipe ของ shadcn เขียนไว้
 - TanStack Devtools (`@tanstack/react-devtools` pin ไว้ที่ 0.10.15 เพราะยังเป็น 0.x) เป็น shell เดียวที่รวม panel ของ Query และ Router โหลดเฉพาะตอน dev

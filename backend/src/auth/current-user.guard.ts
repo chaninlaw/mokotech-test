@@ -10,6 +10,7 @@ import { Reflector } from '@nestjs/core';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Request } from 'express';
 import type { Repository } from 'typeorm';
+import { parsePositiveInt4 } from '../common/id-param.js';
 import { AppUser } from '../users/app-user.entity.js';
 
 const IS_PUBLIC = 'auth:isPublic';
@@ -18,17 +19,6 @@ const IS_PUBLIC = 'auth:isPublic';
 export const Public = () => SetMetadata(IS_PUBLIC, true);
 
 type RequestWithUser = Request & { user?: AppUser };
-
-const INT4_MAX = 2_147_483_647;
-
-/** Parses X-User-Id as a positive int4; anything else is treated as missing. */
-export function parseUserId(header: unknown): number | null {
-  if (typeof header !== 'string' || !/^[1-9]\d{0,9}$/.test(header)) {
-    return null;
-  }
-  const id = Number(header);
-  return id <= INT4_MAX ? id : null;
-}
 
 /**
  * Identifies the caller from the X-User-Id header (no login in this system)
@@ -49,7 +39,8 @@ export class CurrentUserGuard implements CanActivate {
     if (isPublic) return true;
 
     const req = context.switchToHttp().getRequest<RequestWithUser>();
-    const id = parseUserId(req.headers['x-user-id']);
+    // A malformed X-User-Id counts as missing.
+    const id = parsePositiveInt4(req.headers['x-user-id']);
     if (id === null) {
       throw new UnauthorizedException('X-User-Id header is missing or invalid');
     }
