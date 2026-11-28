@@ -24,7 +24,7 @@
 
 ## 4. สิ่งที่ตัดออก/ยังไม่ทำในตอนนี้
 
-ตัดเพราะโจทย์ไม่ได้ขอ และเราเลือกส่งเฉพาะส่วนที่มั่นใจว่าถูก ถ้ามีเวลาเพิ่มจะทำตามลำดับนี้
+ตัดเพราะโจทย์ไม่ได้ขอ และผมเลือกส่งเฉพาะส่วนที่มั่นใจว่าถูก ถ้ามีเวลาเพิ่มจะทำตามลำดับนี้
 
 1. ความเห็นใต้คำขอ ตอนนี้มีแค่ `reason` กับ `decision_note`
 1. ให้ผู้ยื่นยกเลิกหรือแก้คำขอที่รออยู่
@@ -36,4 +36,4 @@
 
 - **TypeORM** เพราะ row lock, `@Check` และ partial index ทำผ่าน ORM ได้ และ CI ไม่ต้อง generate client (ADR 0001)
 - **Frontend** React 19 + Vite 8 ตามโจทย์ TanStack Query ถือ server state และล้าง cache ตอนสลับผู้ใช้ เพราะปุ่มตัดสินขึ้นกับคนดู Zustand เก็บผู้ใช้ปัจจุบันกับข้อความยืนยันหลัง action paging ทำที่ server แทน client ตาม recipe ของ shadcn แม้โจทย์ไม่ได้ขอ เพื่อให้ถูกตั้งแต่แรก และเป็นแบบของ `common/`
-- **AI** เราไม่ได้พิมพ์โค้ดเองสักบรรทัด Claude Code เขียนทั้งหมดผ่าน Agentic Engineering Workflow ให้ agent ไล่ถาม requirement เป็น ADR และ spec ใน GitHub issue แล้ว implement แบบ TDD ทีละ issue
+- **AI** ผมไม่ได้พิมพ์โค้ดเองสักบรรทัด Claude Code เขียนทั้งหมดผ่าน Agentic Engineering Workflow ให้ agent ไล่ถาม requirement เป็น ADR และ spec ใน GitHub issue แล้ว implement แบบ TDD ทีละ issue
