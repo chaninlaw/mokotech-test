@@ -187,13 +187,14 @@ export class DeferralService {
    * Stores a pending deferral request in the equipment's open inspection
    * cycle, opening one at the current due date if needed. The equipment row
    * is locked first so concurrent submits for it run one after another; the
-   * partial unique indexes back this up and surface as 422.
+   * partial unique indexes back this up and surface as 422. A pending
+   * request that has expired does not block: once the new request passes
+   * every check, the expired one is closed in the same transaction.
    */
   async submit(
     user: AppUser,
     input: SubmitDeferralInput,
   ): Promise<DeferralRequest> {
-    const today = this.clock.today();
     try {
       return await this.dataSource.transaction(async (em) => {
         const equipment = await em.findOne(Equipment, {
@@ -205,6 +206,8 @@ export class DeferralService {
             `Equipment ${input.equipmentId} not found`,
           );
         }
+        // Read after the lock, so a submit that waited past midnight sees the new day.
+        const today = this.clock.today();
 
         const pending = await em.findOneBy(DeferralRequest, {
           equipmentId: equipment.id,
@@ -212,16 +215,6 @@ export class DeferralService {
         });
         if (pending && !isExpired(pending, today)) {
           throw new UnprocessableEntityException(ALREADY_PENDING);
-        }
-        if (pending) {
-          // The system closes it: no decider. Saved before the insert below
-          // so the one-pending-per-equipment index allows the new row; a
-          // later refusal rolls this back with the rest of the transaction.
-          pending.status = 'expired';
-          pending.decidedById = null;
-          pending.decidedAt = new Date();
-          pending.decisionNote = null;
-          await em.save(pending);
         }
         // YYYY-MM-DD strings compare correctly as text.
         if (input.requestedDueDate <= equipment.nextDueDate) {
@@ -233,6 +226,16 @@ export class DeferralService {
           throw new UnprocessableEntityException(
             `The new date must not be before today (${today})`,
           );
+        }
+        if (pending) {
+          // Expired: the system closes it, so there is no decider. Saved
+          // before the insert below so the one-pending-per-equipment index
+          // allows the new row.
+          pending.status = 'expired';
+          pending.decidedById = null;
+          pending.decidedAt = new Date();
+          pending.decisionNote = null;
+          await em.save(pending);
         }
 
         const cycle =
