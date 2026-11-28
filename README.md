@@ -1,6 +1,6 @@
 # Equipment Inspection Deferral
 
-ระบบขอเลื่อนกำหนดตรวจสอบอุปกรณ์ แบ่งเป็น API (`backend/`, NestJS 12 + TypeORM + PostgreSQL) กับเว็บ (`frontend/`, React 19 + Vite 8) คำศัพท์ในโค้ดตาม `GLOSSARY.md` ส่วนการตัดสินใจหลักอยู่ใน `docs/adr/`
+ระบบขอเลื่อนกำหนดตรวจสอบอุปกรณ์ แบ่งเป็น API (`backend/`, NestJS 12 + TypeORM + PostgreSQL) กับเว็บ (`frontend/`, React 19 + Vite 8) คำศัพท์ในโค้ดตาม `GLOSSARY.md` ส่วนการตัดสินใจหลักอยู่ใน `docs/adr/` และสรุปการตีความ requirement กับสิ่งที่ตัดออกอยู่ใน `DECISIONS.docx`
 
 ## รันบนเครื่อง
 
@@ -16,9 +16,10 @@ cd backend
 npm ci
 export DATABASE_URL=postgresql://appuser:devpassword@localhost:55432/inspection
 npm run migration:run
-npm run start:dev             # API ที่ http://localhost:33000
+npm run start:dev             # API ที่ http://localhost:33000 (ค้าง terminal นี้ไว้)
 
-cd ../frontend
+# เปิด terminal ที่สอง แล้วเริ่มจาก root ของ repo
+cd frontend
 npm ci
 npm run dev                   # เว็บที่ http://localhost:35173
 ```
