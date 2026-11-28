@@ -1,6 +1,6 @@
 # Equipment Inspection Deferral
 
-ระบบขอเลื่อนกำหนดตรวจสอบอุปกรณ์ แบ่งเป็น API (`backend/`, NestJS 12 + TypeORM + PostgreSQL) กับเว็บ (`frontend/`, React 19 + Vite 8) คำศัพท์ในโค้ดตาม `GLOSSARY.md` ส่วนการตัดสินใจหลักอยู่ใน `docs/adr/` และสรุปการตีความ requirement กับสิ่งที่ตัดออกอยู่ใน `DECISIONS.docx`
+ระบบขอเลื่อนกำหนดตรวจสอบอุปกรณ์ แบ่งเป็น API (`backend/`, NestJS 12 + TypeORM + PostgreSQL) กับเว็บ (`frontend/`, React 19 + Vite 8) คำศัพท์ในโค้ดตาม `GLOSSARY.md` ส่วนการตัดสินใจหลักอยู่ใน `docs/adr/` และสรุปการตีความ requirement กับสิ่งที่ตัดออกอยู่ใน `DECISIONS.docx` (ฉบับ Markdown ที่เนื้อหาเหมือนกันอยู่ใน `DECISIONS.md`)
 
 ## รันบนเครื่อง
 
