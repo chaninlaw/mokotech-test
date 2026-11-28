@@ -20,6 +20,13 @@ npm ci
 npm run dev                   # เว็บที่ http://localhost:5173
 ```
 
+หรือรันทั้งสองฝั่งใน terminal เดียวด้วย `scripts/dev-runner.sh` script จะรัน migration ก่อน แล้วรวม output ของ backend กับ frontend ไว้ด้วยกัน ทุกบรรทัดมีเวลาและป้ายสีบอกว่ามาจากฝั่งไหน บรรทัดที่ดูเป็น error จะมีแถบสีแดงนำหน้า กด Ctrl-C ทีเดียวก็หยุดทั้งคู่ ถ้าฝั่งใดฝั่งหนึ่งล้ม อีกฝั่งก็หยุดตาม
+
+```sh
+scripts/dev-runner.sh --with-db   # เปิด Postgres ด้วย docker compose ให้ด้วย
+scripts/dev-runner.sh --help      # ตัวเลือกอื่น
+```
+
 เว็บเรียก API ผ่าน `/api` แล้ว Vite proxy ต่อไปที่ `http://localhost:3000` ถ้า API อยู่พอร์ตอื่นก็ตั้ง `API_URL` ตอนรัน `npm run dev`
 
 ระบบไม่มี login ทุก request ระบุตัวผู้ใช้ด้วย header `X-User-Id` เลือกผู้ใช้ได้จาก dropdown มุมขวาบนของเว็บ `GET /users` เปิดให้เรียกได้โดยไม่ต้องมี header เพราะ dropdown ต้องโหลดรายชื่อมาให้เลือกก่อน ส่วน endpoint อื่นตอบ 401 เมื่อไม่มี header หรือ id ไม่ตรงกับผู้ใช้ในระบบ
