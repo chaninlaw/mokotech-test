@@ -71,7 +71,7 @@ const body = [
 
   h('5. วิธีทำงานและเครื่องมือที่ใช้'),
   li('**TypeORM** เพราะ row lock, `@Check` และ partial index ทำผ่าน ORM ได้ และ CI ไม่ต้อง generate client (ADR 0001)'),
-  li('**Frontend** React 19 + Vite 8 ตามโจทย์ TanStack Query ถือ server state และล้าง cache ตอนสลับผู้ใช้ เพราะปุ่มตัดสินขึ้นกับคนดู Zustand เก็บแค่ผู้ใช้ปัจจุบัน TanStack Table ให้ sort/filter มาแทบฟรี'),
+  li('**Frontend** React 19 + Vite 8 ตามโจทย์ TanStack Query ถือ server state และล้าง cache ตอนสลับผู้ใช้ เพราะปุ่มตัดสินขึ้นกับคนดู Zustand เก็บผู้ใช้ปัจจุบันกับข้อความยืนยันหลัง action TanStack Table ให้ sort/filter มาแทบฟรี'),
   li('**AI** ไม่ได้เขียนโค้ดเองสักบรรทัด ใช้ Agentic Engineering Workflow กับ Claude Code ให้ agent ไล่ถาม requirement เป็น ADR และ spec ใน GitHub issue แล้ว implement แบบ TDD ทีละ issue'),
 ];
 

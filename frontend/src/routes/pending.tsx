@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
+import { PageHeader, QueryState } from '@/components/page'
 import { PendingDeferralsTable } from '@/components/pending-deferrals-table'
 import { useCurrentUserStore } from '@/lib/current-user-store'
 import { pendingDeferralsQuery } from '@/lib/queries'
@@ -10,22 +11,27 @@ export const Route = createFileRoute('/pending')({
 
 function PendingList() {
   const currentUserId = useCurrentUserStore((s) => s.currentUserId)
-  const { data, isPending, isError, error } = useQuery({
+  const { data, isPending, error } = useQuery({
     ...pendingDeferralsQuery,
     enabled: currentUserId !== null,
   })
+  const yours = data?.filter((r) => r.canDecide).length ?? 0
 
   return (
-    <section className="space-y-4">
-      <h2 className="text-xl font-semibold">Pending requests</h2>
-      {currentUserId === null ? (
-        <p className="text-muted-foreground">Select a user (top right) to see pending requests.</p>
-      ) : isPending ? (
-        <p className="text-muted-foreground">Loading...</p>
-      ) : isError ? (
-        <p className="text-destructive">{error.message}</p>
-      ) : (
+    <section>
+      <PageHeader title="Pending requests">
+        {!data
+          ? 'Deferral requests waiting for a decision.'
+          : data.length === 0
+            ? 'Nothing is waiting for a decision.'
+            : yours === 0
+              ? `${data.length} waiting. None of them are yours to decide.`
+              : `${data.length} waiting. ${yours === data.length ? 'You can decide all of them.' : `You can decide ${yours}.`}`}
+      </PageHeader>
+      {data ? (
         <PendingDeferralsTable requests={data} />
+      ) : (
+        <QueryState noUser={currentUserId === null} isPending={isPending} error={error} what="pending requests" />
       )}
     </section>
   )

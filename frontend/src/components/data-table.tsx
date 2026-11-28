@@ -8,6 +8,7 @@ import {
   useReactTable,
 } from '@tanstack/react-table'
 import type { ColumnDef, SortingState } from '@tanstack/react-table'
+import { cn } from 'cn'
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -64,24 +65,28 @@ export function DataTable<TData, TValue>({
   const pageIndex = table.getState().pagination.pageIndex
 
   return (
-    <div className="space-y-4">
-      <Input
-        value={globalFilter}
-        onChange={(e) => setGlobalFilter(e.target.value)}
-        placeholder={filterPlaceholder}
-        aria-label={filterPlaceholder}
-        className="max-w-sm"
-      />
+    <div className="overflow-hidden rounded-md border bg-card">
+      <div className="border-b px-4 py-3">
+        <Input
+          type="search"
+          value={globalFilter}
+          onChange={(e) => setGlobalFilter(e.target.value)}
+          placeholder={filterPlaceholder}
+          aria-label={filterPlaceholder}
+          className="max-w-sm bg-background"
+        />
+      </div>
       <Table>
         <TableHeader>
           {table.getHeaderGroups().map((headerGroup) => (
-            <TableRow key={headerGroup.id}>
+            <TableRow key={headerGroup.id} className="hover:bg-transparent">
               {headerGroup.headers.map((header) => {
                 const canSort = header.column.getCanSort()
                 const sorted = header.column.getIsSorted()
                 return (
                   <TableHead
                     key={header.id}
+                    className="h-10 px-4 text-[0.8rem] font-medium text-steel"
                     aria-sort={
                       sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined
                     }
@@ -90,7 +95,7 @@ export function DataTable<TData, TValue>({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="-ml-2.5"
+                        className={cn('-ml-2.5 text-[0.8rem] font-medium', sorted ? 'text-foreground' : 'text-steel')}
                         onClick={header.column.getToggleSortingHandler()}
                       >
                         {flexRender(header.column.columnDef.header, header.getContext())}
@@ -99,7 +104,7 @@ export function DataTable<TData, TValue>({
                         ) : sorted === 'desc' ? (
                           <ArrowDown />
                         ) : (
-                          <ArrowUpDown className="opacity-50" />
+                          <ArrowUpDown className="opacity-40" />
                         )}
                       </Button>
                     ) : (
@@ -114,24 +119,24 @@ export function DataTable<TData, TValue>({
         <TableBody>
           {table.getRowModel().rows.length ? (
             table.getRowModel().rows.map((row) => (
-              <TableRow key={row.id}>
+              <TableRow key={row.id} className="hover:bg-background/60">
                 {row.getVisibleCells().map((cell) => (
-                  <TableCell key={cell.id}>
+                  <TableCell key={cell.id} className="px-4 py-3 whitespace-normal">
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </TableCell>
                 ))}
               </TableRow>
             ))
           ) : (
-            <TableRow>
-              <TableCell colSpan={columns.length} className="h-24 text-center text-muted-foreground">
-                {emptyMessage}
+            <TableRow className="hover:bg-transparent">
+              <TableCell colSpan={columns.length} className="h-24 text-center text-steel">
+                {globalFilter ? `Nothing matches “${globalFilter}”.` : emptyMessage}
               </TableCell>
             </TableRow>
           )}
         </TableBody>
       </Table>
-      <div className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t px-4 py-3 text-sm text-steel">
         <span>
           {rowCount} {rowCount === 1 ? 'row' : 'rows'}
         </span>
