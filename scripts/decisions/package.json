@@ -1,0 +1,11 @@
+{
+  "name": "decisions",
+  "private": true,
+  "description": "Generates DECISIONS.docx and DECISIONS.md at the repo root",
+  "scripts": {
+    "build": "node make-decisions.cjs"
+  },
+  "dependencies": {
+    "docx": "9.6.1"
+  }
+}

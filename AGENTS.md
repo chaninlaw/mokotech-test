@@ -10,4 +10,4 @@ Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 
 ### Domain docs
 
-Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root, plus `DECISIONS.md` (requirement interpretations and what was cut, kept in sync with `DECISIONS.docx`). See `docs/agents/domain.md`.
+Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root, plus `DECISIONS.md` (requirement interpretations and what was cut, generated together with `DECISIONS.docx` by `scripts/decisions/`). See `docs/agents/domain.md`.
