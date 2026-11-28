@@ -6,7 +6,13 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { type DataSource, IsNull, QueryFailedError } from 'typeorm';
+import {
+  type DataSource,
+  type EntityManager,
+  In,
+  IsNull,
+  QueryFailedError,
+} from 'typeorm';
 import { Clock } from '../clock/clock.js';
 import { Equipment } from '../equipment/equipment.entity.js';
 import type { Attribute } from '../permissions/attribute.js';
@@ -14,13 +20,13 @@ import { PermissionService } from '../permissions/permission.service.js';
 import type { AppUser } from '../users/app-user.entity.js';
 import { DeferralRequest } from './deferral-request.entity.js';
 import { InspectionCycle } from './inspection-cycle.entity.js';
+import { type RequiredLevel, requiredLevel } from './over-limit-policy.js';
 import type { SubmitDeferralInput } from './submit-deferral.dto.js';
+
+export type { RequiredLevel } from './over-limit-policy.js';
 
 const UNIQUE_VIOLATION = '23505';
 const ALREADY_PENDING = 'This equipment already has a pending deferral request';
-
-/** Who may decide a request: holders of `deferral.approve`, or of `deferral.approve_over_limit` (§4.2). */
-export type RequiredLevel = 'standard' | 'over_limit';
 
 const ATTRIBUTE_FOR_LEVEL: Record<RequiredLevel, Attribute> = {
   standard: 'deferral.approve',
@@ -28,7 +34,11 @@ const ATTRIBUTE_FOR_LEVEL: Record<RequiredLevel, Attribute> = {
 };
 
 export interface PendingDeferral {
-  request: DeferralRequest & { equipment: Equipment; requestedBy: AppUser };
+  request: DeferralRequest & {
+    equipment: Equipment;
+    requestedBy: AppUser;
+    cycle: InspectionCycle;
+  };
   requiredLevel: RequiredLevel;
   canDecide: boolean;
 }
@@ -44,28 +54,34 @@ export class DeferralService {
     private readonly permissions: PermissionService,
   ) {}
 
-  /** The level a request needs to be decided. Every request is standard until the §4.2 policy is wired in. */
-  private requiredLevel(_request: DeferralRequest): RequiredLevel {
-    return 'standard';
-  }
-
   /** Every pending request, oldest first, with whether `user` may decide it. */
   async listPending(user: AppUser): Promise<PendingDeferral[]> {
-    const [requests, attributes] = await Promise.all([
-      this.dataSource.manager.find(DeferralRequest, {
+    const em = this.dataSource.manager;
+    const [found, attributes] = await Promise.all([
+      em.find(DeferralRequest, {
         where: { status: 'pending' },
-        relations: { equipment: true, requestedBy: true },
+        relations: { equipment: true, requestedBy: true, cycle: true },
         order: { createdAt: 'ASC', id: 'ASC' },
       }),
       this.permissions.attributesOf(user),
     ]);
+    // Safe: all three relations are loaded above.
+    const requests = found as PendingDeferral['request'][];
+    const approved = await approvedDeferralsByCycle(
+      em,
+      requests.map((r) => r.cycleId),
+    );
     return requests.map((request) => {
-      const requiredLevel = this.requiredLevel(request);
+      const level = requiredLevel({
+        criticality: request.equipment.criticality,
+        approvedDeferrals: approved.get(request.cycleId) ?? 0,
+        originalDueDate: request.cycle.originalDueDate,
+        requestedDueDate: request.requestedDueDate,
+      });
       return {
-        // Safe: both relations are loaded above.
-        request: request as PendingDeferral['request'],
-        requiredLevel,
-        canDecide: attributes.has(ATTRIBUTE_FOR_LEVEL[requiredLevel]),
+        request,
+        requiredLevel: level,
+        canDecide: attributes.has(ATTRIBUTE_FOR_LEVEL[level]),
       };
     });
   }
@@ -116,7 +132,18 @@ export class DeferralService {
         );
       }
 
-      const attribute = ATTRIBUTE_FOR_LEVEL[this.requiredLevel(request)];
+      // The locked equipment row gives criticality as of this decision.
+      const cycle = await em.findOneByOrFail(InspectionCycle, {
+        id: request.cycleId,
+      });
+      const approved = await approvedDeferralsByCycle(em, [request.cycleId]);
+      const level = requiredLevel({
+        criticality: equipment.criticality,
+        approvedDeferrals: approved.get(request.cycleId) ?? 0,
+        originalDueDate: cycle.originalDueDate,
+        requestedDueDate: request.requestedDueDate,
+      });
+      const attribute = ATTRIBUTE_FOR_LEVEL[level];
       if (!(await this.permissions.has(user, attribute))) {
         throw new ForbiddenException(`Requires the ${attribute} attribute`);
       }
@@ -217,4 +244,20 @@ export class DeferralService {
       throw err;
     }
   }
+}
+
+/** Approved deferrals per cycle id; cycles without any are absent. Only `approved` counts toward §4.2. */
+async function approvedDeferralsByCycle(
+  em: EntityManager,
+  cycleIds: number[],
+): Promise<Map<number, number>> {
+  if (cycleIds.length === 0) return new Map();
+  const rows = await em
+    .createQueryBuilder(DeferralRequest, 'r')
+    .select('r.cycleId', 'cycleId')
+    .addSelect('COUNT(*)::int', 'count')
+    .where({ cycleId: In([...new Set(cycleIds)]), status: 'approved' })
+    .groupBy('r.cycleId')
+    .getRawMany<{ cycleId: number; count: number }>();
+  return new Map(rows.map((r) => [r.cycleId, r.count]));
 }

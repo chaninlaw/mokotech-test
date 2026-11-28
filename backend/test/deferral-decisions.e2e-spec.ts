@@ -5,7 +5,7 @@ const OTHER_REQUESTER = 2;
 const SUPERVISOR = 3;
 const MANAGER = 5;
 
-/** Every request in this file is standard; §4.2 routing comes with the policy ticket. */
+/** Every request in this file is standard (B and C); §4.2 routing is covered in over-limit.e2e-spec.ts. */
 async function startWithData(): Promise<TestApp> {
   const t = await TestApp.start({ today: '2026-01-15' });
   await t.insertUsers(
