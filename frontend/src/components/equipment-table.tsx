@@ -1,5 +1,7 @@
+import { Link } from '@tanstack/react-router'
 import type { ColumnDef } from '@tanstack/react-table'
 import { DataTable } from '@/components/data-table'
+import { buttonVariants } from '@/components/ui/button'
 import type { Equipment } from '@/lib/api'
 
 const columns: ColumnDef<Equipment>[] = [
@@ -21,6 +23,21 @@ const columns: ColumnDef<Equipment>[] = [
           <span className="ml-2 rounded-full bg-destructive/10 px-2 py-0.5 text-xs">Overdue</span>
         )}
       </span>
+    ),
+  },
+  {
+    id: 'actions',
+    header: () => <span className="sr-only">Actions</span>,
+    enableSorting: false,
+    enableGlobalFilter: false,
+    cell: ({ row }) => (
+      <Link
+        to="/equipment/$equipmentId/request"
+        params={{ equipmentId: String(row.original.id) }}
+        className={buttonVariants({ variant: 'outline', size: 'sm' })}
+      >
+        Request deferral
+      </Link>
     ),
   },
 ]

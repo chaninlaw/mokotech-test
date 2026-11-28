@@ -3,6 +3,7 @@ import { api } from './api'
 
 export const usersKey = ['users'] as const
 export const equipmentKey = ['equipment'] as const
+export const deferralRequestsKey = ['deferral-requests'] as const
 
 export const usersQuery = queryOptions({
   queryKey: usersKey,

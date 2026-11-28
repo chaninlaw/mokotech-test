@@ -10,33 +10,44 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as EquipmentEquipmentIdRequestRouteImport } from './routes/equipment.$equipmentId.request'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EquipmentEquipmentIdRequestRoute =
+  EquipmentEquipmentIdRequestRouteImport.update({
+    id: '/equipment/$equipmentId/request',
+    path: '/equipment/$equipmentId/request',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/equipment/$equipmentId/request': typeof EquipmentEquipmentIdRequestRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/equipment/$equipmentId/request': typeof EquipmentEquipmentIdRequestRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/equipment/$equipmentId/request': typeof EquipmentEquipmentIdRequestRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/equipment/$equipmentId/request'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/equipment/$equipmentId/request'
+  id: '__root__' | '/' | '/equipment/$equipmentId/request'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  EquipmentEquipmentIdRequestRoute: typeof EquipmentEquipmentIdRequestRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +59,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/equipment/$equipmentId/request': {
+      id: '/equipment/$equipmentId/request'
+      path: '/equipment/$equipmentId/request'
+      fullPath: '/equipment/$equipmentId/request'
+      preLoaderRoute: typeof EquipmentEquipmentIdRequestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  EquipmentEquipmentIdRequestRoute: EquipmentEquipmentIdRequestRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

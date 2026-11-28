@@ -25,6 +25,27 @@ export interface Equipment {
   isOverdue: boolean
 }
 
+export type DeferralStatus = 'pending' | 'approved' | 'rejected' | 'expired'
+
+export interface SubmitDeferralInput {
+  equipmentId: number
+  /** YYYY-MM-DD */
+  requestedDueDate: string
+  reason: string
+}
+
+export interface DeferralRequest {
+  id: number
+  cycleId: number
+  equipmentId: number
+  requestedById: number
+  previousDueDate: string
+  requestedDueDate: string
+  reason: string
+  status: DeferralStatus
+  createdAt: string
+}
+
 export class ApiError extends Error {
   readonly status: number
 
@@ -56,4 +77,9 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
 export const api = {
   users: () => apiFetch<User[]>('/users'),
   equipment: () => apiFetch<Equipment[]>('/equipment'),
+  submitDeferral: (input: SubmitDeferralInput) =>
+    apiFetch<DeferralRequest>('/deferral-requests', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
 }

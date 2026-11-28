@@ -86,6 +86,23 @@ export class TestApp {
     }
   }
 
+  /** Grants an extra attribute to one user (user_attribute). */
+  async grant(userId: number, attribute: string): Promise<void> {
+    await this.dataSource.query(
+      `INSERT INTO user_attribute (user_id, attribute) VALUES ($1, $2)`,
+      [userId, attribute],
+    );
+  }
+
+  /** Raw SQL for asserting database state. */
+  query<T = Record<string, unknown>>(
+    sql: string,
+    params: unknown[] = [],
+  ): Promise<T[]> {
+    return this.dataSource.query(sql, params);
+  }
+
+  /** Leaves role_attribute alone: its presets come from the migration. */
   async reset(): Promise<void> {
     await this.dataSource.query(`TRUNCATE app_user, equipment CASCADE`);
   }
